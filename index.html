@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#f4f1ea" />
+<link rel="icon" href="data:," />
+<title>Foglio da Disegno</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #ece9e1;
+    color: #22242a;
+    overscroll-behavior: none;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font: inherit; cursor: pointer; min-height: 40px; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  /* ---------- Vista foglio ---------- */
+  .app {
+    height: 100dvh;
+    display: flex; flex-direction: column;
+    max-width: 980px; margin: 0 auto;
+    padding: 10px 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    gap: 10px;
+  }
+  .topbar { display: flex; align-items: center; gap: 10px; }
+  .brand {
+    display: flex; align-items: center; gap: 9px;
+    font-weight: 700; font-size: 1.05rem; letter-spacing: .01em;
+    padding: 6px 4px; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .brand .mark {
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    background: #f6e3b8; display: grid; place-items: center; color: #8a6414;
+  }
+  .spacer { flex: 1; }
+  .icon-btn {
+    flex: none;
+    width: 44px; height: 44px; border-radius: 999px; border: 1px solid #d8d2c4;
+    background: #fffdf8; color: #3a3d45; display: grid; place-items: center; padding: 0;
+  }
+  .cancel-btn {
+    border: 0; border-radius: 999px; background: #23252d; color: #fff;
+    padding: 0 20px; height: 48px; font-weight: 700; font-size: 1rem;
+    display: inline-flex; align-items: center; gap: 8px;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  .cancel-btn:active { background: #343743; }
+
+  .sheet-wrap {
+    flex: 1; min-height: 0; position: relative;
+    background: #fff; border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(60,52,30,.14), 0 2px 6px rgba(60,52,30,.10);
+    overflow: hidden;
+  }
+  #sheet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  .toolbar {
+    background: #fffdf8; border: 1px solid #e0dacb; border-radius: 18px;
+    padding: 10px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .colors { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch {
+    width: 38px; height: 38px; min-height: 38px; border-radius: 999px; padding: 0;
+    border: 2px solid rgba(0,0,0,.12); position: relative;
+  }
+  .swatch[aria-pressed="true"] { outline: 3px solid #23252d; outline-offset: 2px; }
+  .sizes { display: flex; gap: 6px; margin-left: auto; }
+  .size-btn {
+    width: 42px; height: 42px; border-radius: 12px; border: 1px solid #ddd6c6;
+    background: #fff; display: grid; place-items: center; padding: 0;
+  }
+  .size-btn[aria-pressed="true"] { border-color: #23252d; box-shadow: inset 0 0 0 1px #23252d; }
+  .size-btn i { background: #23252d; border-radius: 999px; display: block; }
+  .eraser-btn {
+    position: relative; height: 46px; padding: 0 16px; border-radius: 14px;
+    border: 1px solid #ddd6c6; background: #fff; color: #3a3d45; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .eraser-btn[aria-pressed="true"] { border-color: #23252d; box-shadow: inset 0 0 0 1px #23252d; }
+  .eraser-btn .dot {
+    position: absolute; top: -5px; right: -5px; width: 16px; height: 16px;
+    border-radius: 999px; border: 2px solid #fffdf8; background: #c9c4b6;
+    opacity: 0; transition: opacity .25s ease, background .25s ease;
+  }
+  .eraser-btn[data-status="sending"] .dot { opacity: 1; background: #d9a441; }
+  .eraser-btn[data-status="ok"] .dot { opacity: 1; background: #22a35c; }
+  .eraser-btn[data-status="bad"] .dot { opacity: 1; background: #d93b3b; }
+
+  /* ---------- Menù nascosto ---------- */
+  .menu-backdrop {
+    position: fixed; inset: 0; background: rgba(5,8,20,.55); z-index: 40;
+    opacity: 0; pointer-events: none; transition: opacity .25s ease;
+  }
+  .menu-backdrop.open { opacity: 1; pointer-events: auto; }
+  .menu {
+    position: fixed; inset: 0; z-index: 41; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: radial-gradient(120% 60% at 50% 0%, #16224a 0%, #0b1226 55%, #070d1f 100%);
+    color: #e9e4d6; transform: translateY(100%); transition: transform .32s ease;
+    padding-bottom: calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .menu.open { transform: translateY(0); }
+  .menu-inner { max-width: 680px; margin: 0 auto; padding: 18px 18px 8px; }
+  .menu-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+  .menu-head h2 {
+    font-family: Georgia, "Times New Roman", serif; font-weight: 700;
+    font-size: 1.7rem; margin: 4px 0 2px; color: #f0d9a4; letter-spacing: .01em;
+  }
+  .menu-head p { margin: 0; color: #b9c0d8; font-size: .95rem; line-height: 1.45; }
+  .close-btn {
+    margin-left: auto; flex: none; width: 46px; height: 46px; border-radius: 999px;
+    border: 1px solid rgba(217,179,108,.45); background: rgba(255,255,255,.05);
+    color: #f0d9a4; font-size: 1.25rem; line-height: 1; display: grid; place-items: center; padding: 0;
+  }
+  .menu section { padding: 20px 0 6px; border-top: 1px solid rgba(217,179,108,.22); margin-top: 18px; }
+  .menu h3 {
+    font-family: Georgia, "Times New Roman", serif; font-size: 1.3rem;
+    margin: 0 0 10px; color: #f0d9a4; font-weight: 700;
+  }
+  .menu p, .menu li { line-height: 1.55; font-size: .99rem; color: #dde2f0; }
+  .menu p { margin: 0 0 12px; }
+  .menu .muted { color: #a9b2cc; font-size: .92rem; }
+  .menu strong { color: #fff; }
+  .menu .phrase { color: #f0d9a4; font-weight: 700; white-space: nowrap; }
+  .menu label { display: block; font-weight: 700; margin: 14px 0 7px; color: #f3ecd9; }
+  .menu input[type="text"], .menu input[type="email"], .menu input[type="url"] {
+    width: 100%; min-height: 52px; border-radius: 14px; padding: 12px 14px;
+    border: 1px solid rgba(217,179,108,.4); background: rgba(255,255,255,.06);
+    color: #fff; font-size: 1rem; font-family: inherit;
+  }
+  .menu input::placeholder { color: #8d97b5; }
+  .menu input:focus { outline: 2px solid #d9b36c; outline-offset: 1px; }
+  .menu input[readonly] { color: #f0d9a4; font-size: .92rem; }
+
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 6px; }
+  .channel-btn {
+    min-height: 54px; border-radius: 14px; border: 1px solid rgba(217,179,108,.4);
+    background: rgba(255,255,255,.04); color: #dde2f0; font-weight: 700; font-size: 1.02rem;
+  }
+  .channel-btn[aria-pressed="true"] { background: #d9b36c; border-color: #d9b36c; color: #241a05; }
+
+  .btn-gold {
+    border: 0; border-radius: 999px; background: linear-gradient(180deg, #e8c987, #d9b36c);
+    color: #241a05; font-weight: 800; padding: 0 24px; height: 52px; font-size: 1rem;
+  }
+  .btn-ghost {
+    border-radius: 999px; border: 1px solid rgba(217,179,108,.55); background: transparent;
+    color: #f0d9a4; font-weight: 700; padding: 0 22px; height: 52px; font-size: 1rem;
+  }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .msg { min-height: 1.4em; margin-top: 10px; font-size: .95rem; line-height: 1.5; }
+  .msg.ok { color: #7fe0a8; }
+  .msg.bad { color: #ff9a9a; }
+  .msg.info { color: #c9d2ea; }
+
+
+  .qr-card {
+    background: #fff; border-radius: 16px; padding: 18px; margin: 14px 0 4px;
+    display: grid; place-items: center; text-align: center;
+  }
+  .qr-card[hidden] { display: none; }
+  #qrBox { display: grid; place-items: center; }
+  #qrBox img, #qrBox canvas, #qrBox table { max-width: 100%; height: auto; }
+  .qr-card p { color: #3a3d45; margin: 12px 0 0; font-size: .92rem; }
+  .qr-overlay {
+    position: fixed; inset: 0; z-index: 60; background: #fff;
+    display: grid; place-items: center; padding: 24px;
+    padding-bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .qr-overlay[hidden] { display: none; }
+  #qrFullBox { display: grid; place-items: center; }
+  #qrFullBox img, #qrFullBox canvas, #qrFullBox table {
+    width: min(82vw, 420px); height: auto; max-width: 100%;
+  }
+
+  .last-card {
+    background: #fff; border-radius: 16px; padding: 10px; margin: 6px 0 4px;
+  }
+  .last-card img { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .last-empty {
+    border: 2px dashed rgba(217,179,108,.4); border-radius: 16px; padding: 26px 18px;
+    color: #a9b2cc; text-align: center; line-height: 1.5;
+  }
+  .legend { list-style: none; padding: 0; margin: 8px 0 4px; }
+  .legend li { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+  .legend .pip { flex: none; width: 18px; height: 18px; border-radius: 999px; margin-top: 3px; }
+  .steps { list-style: none; counter-reset: step; padding: 0; margin: 8px 0 4px; }
+  .steps li { counter-increment: step; display: flex; gap: 14px; margin-bottom: 16px; align-items: flex-start; }
+  .steps li::before {
+    content: counter(step); flex: none; width: 36px; height: 36px; border-radius: 999px;
+    border: 1px solid rgba(217,179,108,.55); color: #f0d9a4; font-weight: 800;
+    display: grid; place-items: center; margin-top: 1px;
+  }
+  .menu footer { margin-top: 26px; padding-top: 16px; border-top: 1px solid rgba(217,179,108,.22); }
+  .menu footer p { color: #8d97b5; font-size: .88rem; }
+
+
+  @media (max-width: 560px) {
+    .topbar { gap: 8px; }
+    .brand { font-size: .92rem; white-space: nowrap; gap: 7px; }
+    .brand .mark { width: 28px; height: 28px; border-radius: 8px; }
+    .icon-btn { width: 40px; height: 40px; }
+    .cancel-btn { padding: 0 14px; font-size: .96rem; }
+    .toolbar { gap: 8px; }
+    .colors { gap: 6px; flex-wrap: nowrap; }
+    .swatch { width: 34px; height: 34px; min-height: 34px; }
+    .sizes { margin-left: 0; }
+    .eraser-btn { margin-left: auto; padding: 0 18px 0 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .menu, .menu-backdrop, .eraser-btn .dot { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<main class="app" aria-label="Foglio da Disegno">
+  <div class="topbar">
+    <div class="brand" id="brand" title="Foglio da Disegno">
+      <span class="mark" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      </span>
+      <span>Foglio da Disegno</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="undoBtn" type="button" aria-label="Annulla ultimo tratto" disabled>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button class="cancel-btn" id="cancelBtn" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      Cancella
+    </button>
+  </div>
+
+  <div class="sheet-wrap" id="sheetWrap">
+    <canvas id="sheet" aria-label="Foglio bianco: disegna qui con il dito o con il mouse"></canvas>
+  </div>
+
+  <div class="toolbar" aria-label="Strumenti di disegno">
+    <div class="colors" id="colors"></div>
+    <div class="sizes" id="sizes" aria-label="Spessore del tratto"></div>
+    <button class="eraser-btn" id="eraserBtn" type="button" aria-pressed="false">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      Gomma
+      <span class="dot" aria-hidden="true"></span>
+    </button>
+  </div>
+</main>
+
+<div class="menu-backdrop" id="menuBackdrop"></div>
+
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" aria-hidden="true">
+  <div class="menu-inner">
+    <div class="menu-head">
+      <div>
+        <h2 id="menuTitle">Impostazioni</h2>
+        <p>Qui scegli dove deve arrivare il disegno quando viene premuto «Cancella».</p>
+      </div>
+      <button class="close-btn" id="closeMenuBtn" type="button" aria-label="Chiudi le impostazioni">&times;</button>
+    </div>
+
+    <section aria-labelledby="channelTitle">
+      <h3 id="channelTitle">Dove far arrivare il disegno</h3>
+      <div class="segmented" role="group" aria-label="Canale di invio">
+        <button class="channel-btn" type="button" data-channel="email" aria-pressed="true">Email</button>
+        <button class="channel-btn" type="button" data-channel="telegram" aria-pressed="false">Telegram</button>
+      </div>
+
+      <div id="panelEmail">
+        <label for="emailInput">Email di destinazione</label>
+        <input id="emailInput" type="email" inputmode="email" autocomplete="email"
+               autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" value="" />
+        <p class="muted" style="margin-top:10px">Il campo parte vuoto: ognuno scrive la propria email.
+          Finisce in codice nel tuo link personale (sezione qui sotto),
+          da salvare nei preferiti o nella schermata Home.</p>
+        <p><strong>Attivazione una tantum:</strong> la prima volta che usi una nuova email, il servizio
+          di invio (FormSubmit) ti manda un'email di conferma: aprila — controlla anche <strong>Spam</strong>
+          e Promozioni — premi «Activate Form» e da quel momento gli invii partono in silenzio.
+          Finché non confermi, le email non arrivano.</p>
+      </div>
+
+      <div id="panelTelegram" hidden>
+        <p>Su Telegram il disegno arriva come <strong>foto vera</strong>, in silenzio, nella chat con il tuo bot.
+          Il token finisce solo nel tuo link personale, che non va mandato a nessuno, e lo spettatore disegna sempre su questo telefono.</p>
+        <p class="muted">Come prepararlo, una volta sola:<br />
+          1. Apri Telegram, cerca <span class="phrase">@BotFather</span> e mandagli <span class="phrase">/newbot</span>:
+          segui le sue domande e alla fine ti dà il <strong>token</strong> del bot.<br />
+          2. Cerca il tuo bot appena creato e mandagli <span class="phrase">/start</span>.<br />
+          3. Incolla qui sotto il token e premi «Trova il mio Chat ID»: si compila da solo.</p>
+        <label for="tgTokenInput">Token del bot</label>
+        <input id="tgTokenInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+               placeholder="123456789:AA…" value="" />
+        <label for="tgChatInput">Chat ID</label>
+        <input id="tgChatInput" type="text" inputmode="numeric" autocomplete="off"
+               autocapitalize="off" spellcheck="false" placeholder="Esempio: 123456789" value="" />
+        <div class="btn-row">
+          <button class="btn-ghost" id="findChatBtn" type="button">Trova il mio Chat ID</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-gold" id="testBtn" type="button">Prova invio</button>
+      </div>
+      <p class="msg info" id="channelMsg" role="status" aria-live="polite"></p>
+    </section>
+
+
+    <section aria-labelledby="personalTitle">
+      <h3 id="personalTitle">Il tuo link personale</h3>
+      <p>Le impostazioni non restano salvate nella pagina: stanno <strong>dentro questo link</strong>,
+        dopo il simbolo #. Quando hai compilato i campi qui sopra, copia il link e salvalo
+        nei <strong>preferiti</strong>, oppure aprilo e da Chrome scegli
+        <strong>«Aggiungi a schermata Home»</strong>: ogni volta che lo apri, canale e dati
+        sono già pronti.</p>
+      <p><strong>Non mandare a nessuno il link personale</strong>: contiene i tuoi dati
+        e, con Telegram, anche il token del bot. Allo spettatore va solo l'indirizzo
+        della sezione qui sotto.</p>
+      <label for="personalUrlInput">Link personale (da salvare)</label>
+      <input id="personalUrlInput" type="text" readonly autocomplete="off"
+             autocapitalize="off" spellcheck="false"
+             placeholder="Compare da solo quando hai compilato i campi del canale scelto" value="" />
+      <div class="btn-row">
+        <button class="btn-gold" id="copyPersonalBtn" type="button" disabled>Copia link personale</button>
+        <button class="btn-ghost" id="openPersonalBtn" type="button" disabled>Apri il link personale</button>
+      </div>
+      <p class="msg info" id="personalMsg" role="status" aria-live="polite"></p>
+      <p class="muted">Crealo aprendo la pagina dal suo link pubblico in Chrome: è da lì che
+        l'indirizzo viene rilevato giusto.</p>
+    </section>
+
+    <section aria-labelledby="spectatorTitle">
+      <h3 id="spectatorTitle">Far aprire la pagina allo spettatore</h3>
+      <p>L'indirizzo pubblico di questa pagina viene rilevato da solo, non devi incollare niente.
+        Quando il canale scelto qui sopra è configurato, l'indirizzo per lo spettatore
+        e il codice QR compaiono da soli.</p>
+      <label for="spectatorUrlInput">Indirizzo per lo spettatore</label>
+      <input id="spectatorUrlInput" type="text" readonly autocomplete="off"
+             autocapitalize="off" spellcheck="false"
+             placeholder="Compare da solo quando hai compilato i campi del canale scelto" value="" />
+      <div class="btn-row">
+        <button class="btn-ghost" id="copySpectatorBtn" type="button" disabled>Copia indirizzo</button>
+      </div>
+      <p class="msg info" id="spectatorMsg" role="status" aria-live="polite"></p>
+      <div class="qr-card" id="qrCard" hidden>
+        <div id="qrBox" role="img" aria-label="Codice QR per far aprire il foglio allo spettatore"></div>
+        <p>Lo spettatore inquadra il codice e il foglio si apre sul suo telefono.</p>
+      </div>
+      <p style="margin-top:14px">Per mostrare il QR a tutto schermo, tieni premuto a lungo
+        <strong>«Cancella»</strong> sul foglio: un tocco lo chiude.</p>
+      <p>Con il canale <strong>Email</strong>, la tua email è contenuta in codice nell'indirizzo
+        generato qui sopra: così il disegno ti arriva anche se lo spettatore disegna dal suo telefono.</p>
+      <p>Con <strong>Telegram</strong> invece il token non finisce mai nell'indirizzo per lo
+        spettatore: in quel caso lo spettatore disegna sul telefono del mentalista.</p>
+    </section>
+
+    <section aria-labelledby="lastTitle">
+      <h3 id="lastTitle">Ultimo disegno</h3>
+      <div id="lastWrap">
+        <div class="last-empty">Nessun disegno ancora. Quando qualcuno disegna e preme «Cancella»,
+          l'ultimo disegno resta qui finché la pagina resta aperta, anche se l'invio non riesce.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-gold" id="recoverBtn" type="button" disabled>Recupera sul foglio</button>
+        <button class="btn-ghost" id="resendBtn" type="button" disabled>Invia di nuovo</button>
+      </div>
+      <p class="msg bad" id="lastError" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="howTitle">
+      <h3 id="howTitle">Come funziona l'effetto</h3>
+      <p>Chi disegna vede solo un normale foglio da disegno. Quando preme «Cancella» il disegno
+        scompare dal foglio e parte in silenzio verso il canale che hai scelto qui sopra.</p>
+      <ul class="legend">
+        <li><span class="pip" style="background:#22a35c"></span>
+          <span>Il pallino sulla gomma diventa <strong>verde</strong>: il disegno è stato inviato.</span></li>
+        <li><span class="pip" style="background:#d93b3b"></span>
+          <span>Il pallino sulla gomma diventa <strong>rosso</strong>: invio non riuscito. Il disegno
+          non si perde: resta qui sopra, in «Ultimo disegno», con il motivo dell'errore.</span></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="setupTitle">
+      <h3 id="setupTitle">Come configurare</h3>
+      <ol class="steps">
+        <li><span>Scorri verso il basso con <strong>due dita</strong> sul foglio per aprire queste
+          impostazioni (oppure tieni premuto a lungo il titolo in alto).</span></li>
+        <li><span>Scegli dove far arrivare il disegno — Email o Telegram — e compila solo i campi
+          di quel canale.</span></li>
+        <li><span>Fai una prova con «Prova invio» e, se hai scelto l'email, conferma
+          l'attivazione dall'email che ricevi (controlla anche lo Spam).</span></li>
+        <li><span>Copia il <strong>link personale</strong> e salvalo nei preferiti o nella
+          schermata Home: è lì dentro che restano le tue impostazioni, la pagina da sola
+          non salva niente. Da ora in poi apri sempre quel link.</span></li>
+        <li><span>Chiudi le impostazioni e lascia disegnare. Poi fai premere «Cancella»:
+          il disegno scompare dal foglio e ti arriva sul canale scelto.</span></li>
+      </ol>
+    </section>
+
+    <footer>
+      <p>La pagina non salva niente: email e token stanno solo nel tuo link personale,
+        dopo il simbolo #, e l'ultimo disegno resta solo finché la pagina è aperta.
+        Senza link personale, la pagina si apre con i campi vuoti.</p>
+    </footer>
+  </div>
+</div>
+
+<div class="qr-overlay" id="qrOverlay" hidden role="button" aria-label="Codice QR a tutto schermo: tocca per chiudere">
+  <div id="qrFullBox"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  document.title = "Foglio da Disegno";
+
+  /* ---------- Impostazioni: solo nel link personale, dopo il # ----------
+     La pagina non salva niente sul telefono: canale, email (in codice),
+     token del bot e Chat ID si leggono dai parametri dopo # nell'indirizzo
+     e valgono per questa sessione. */
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
+  function encodeForLink(text) {
+    return btoa(unescape(encodeURIComponent(text)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function decodeFromLink(code) {
+    try {
+      var b64 = (code || "").replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      return decodeURIComponent(escape(atob(b64)));
+    } catch (e) { return ""; }
+  }
+  function readConfigFromHash() {
+    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "" };
+    try {
+      var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      if (params.get("c") === "telegram") cfg.channel = "telegram";
+      var decoded = decodeFromLink(params.get("e") || "");
+      if (validEmail(decoded)) cfg.email = decoded.trim();
+      cfg.tgToken = (params.get("t") || "").trim();
+      cfg.tgChat = (params.get("id") || "").trim();
+    } catch (e) {}
+    return cfg;
+  }
+  var config = readConfigFromHash();
+  function activeConfig() { return config; }
+
+  /* Indirizzo pubblico rilevato da solo: indirizzo attuale senza query e senza # */
+  function baseUrl() {
+    return window.location.href.split("#")[0].split("?")[0];
+  }
+  function hashFor(cfg) {
+    var params = new URLSearchParams();
+    params.set("c", cfg.channel);
+    if (cfg.channel === "email") {
+      params.set("e", encodeForLink(cfg.email.trim()));
+    } else {
+      params.set("t", cfg.tgToken.trim());
+      params.set("id", cfg.tgChat.trim());
+    }
+    return "#" + params.toString();
+  }
+  function personalUrl() {
+    if (!configComplete(config)) return "";
+    return baseUrl() + hashFor(config);
+  }
+  /* Indirizzo per lo spettatore: con l'Email, l'indirizzo di destinazione
+     viaggia in codice nel link, così il disegno arriva anche dal telefono
+     dello spettatore. Con Telegram il token non entra mai nel link. */
+  function spectatorUrl() {
+    if (!configComplete(config)) return "";
+    if (config.channel === "email") return baseUrl() + hashFor(config);
+    return baseUrl();
+  }
+  function configComplete(cfg) {
+    if (!cfg) return false;
+    if (cfg.channel === "email") return validEmail(cfg.email);
+    return /.+:.+/.test((cfg.tgToken || "").trim()) && /^-?\d+$/.test((cfg.tgChat || "").trim());
+  }
+  function configProblem(cfg) {
+    if (cfg.channel === "email") {
+      return validEmail(cfg.email) ? "" :
+        "Scrivi un indirizzo email valido nel campo qui sopra.";
+    }
+    if (!/.+:.+/.test((cfg.tgToken || "").trim()))
+      return "Incolla il token del bot che ti ha dato @BotFather.";
+    if (!/^-?\d+$/.test((cfg.tgChat || "").trim()))
+      return "Manca il Chat ID: premi «Trova il mio Chat ID» oppure scrivilo a mano.";
+    return "";
+  }
+
+  /* ---------- Foglio ---------- */
+  var wrap = document.getElementById("sheetWrap");
+  var canvas = document.getElementById("sheet");
+  var ctx = canvas.getContext("2d");
+  var undoBtn = document.getElementById("undoBtn");
+  var eraserBtn = document.getElementById("eraserBtn");
+  var cancelBtn = document.getElementById("cancelBtn");
+
+  var tool = { color: "#23252d", size: 5, eraser: false };
+  var hasDrawing = false;
+  var undoStack = [];
+  var cssW = 0, cssH = 0;
+
+  function snapshotCanvas(maxDim) {
+    var scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+    var out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(canvas.width * scale));
+    out.height = Math.max(1, Math.round(canvas.height * scale));
+    var o = out.getContext("2d");
+    o.fillStyle = "#ffffff";
+    o.fillRect(0, 0, out.width, out.height);
+    o.drawImage(canvas, 0, 0, out.width, out.height);
+    return out;
+  }
+  function clearSheet() {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    hasDrawing = false;
+  }
+  function restoreFrom(dataURL, had) {
+    if (!dataURL) { clearSheet(); hasDrawing = !!had; return; }
+    var img = new Image();
+    img.onload = function () {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      hasDrawing = !!had;
+    };
+    img.src = dataURL;
+  }
+  function resizeCanvas() {
+    var rect = wrap.getBoundingClientRect();
+    var w = Math.max(50, Math.round(rect.width));
+    var h = Math.max(50, Math.round(rect.height));
+    if (w === cssW && h === cssH && canvas.width) return;
+    var keep = hasDrawing ? snapshotCanvas(1600).toDataURL("image/png") : null;
+    var had = hasDrawing;
+    cssW = w; cssH = h;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (keep) restoreFrom(keep, had);
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(resizeCanvas).observe(wrap);
+  window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("orientationchange", function () { setTimeout(resizeCanvas, 250); });
+  resizeCanvas();
+
+  function pushHistory() {
+    undoStack.push({ img: hasDrawing ? snapshotCanvas(1200).toDataURL("image/png") : null, had: hasDrawing });
+    if (undoStack.length > 15) undoStack.shift();
+    undoBtn.disabled = false;
+  }
+  undoBtn.addEventListener("click", function () {
+    var prev = undoStack.pop();
+    if (!prev) return;
+    restoreFrom(prev.img, prev.had);
+    undoBtn.disabled = undoStack.length === 0;
+  });
+
+  /* Strumenti: colori, spessori, gomma */
+  var COLORS = [
+    ["#23252d", "Nero"], ["#d93b3b", "Rosso"], ["#2563eb", "Blu"], ["#1d9e57", "Verde"],
+    ["#f08c1e", "Arancione"], ["#7c3aed", "Viola"], ["#ec4899", "Rosa"], ["#8a5a2b", "Marrone"]
+  ];
+  var colorsEl = document.getElementById("colors");
+  COLORS.forEach(function (pair) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.style.background = pair[0];
+    b.dataset.color = pair[0];
+    b.setAttribute("aria-label", "Colore " + pair[1]);
+    b.setAttribute("aria-pressed", pair[0] === tool.color ? "true" : "false");
+    b.addEventListener("click", function () { selectTool(pair[0], false); });
+    colorsEl.appendChild(b);
+  });
+  var SIZES = [[3, 6, "Tratto sottile"], [5, 10, "Tratto medio"], [9, 16, "Tratto spesso"]];
+  var sizesEl = document.getElementById("sizes");
+  SIZES.forEach(function (s) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "size-btn";
+    b.setAttribute("aria-label", s[2]);
+    b.setAttribute("aria-pressed", s[0] === tool.size ? "true" : "false");
+    var dot = document.createElement("i");
+    dot.style.width = s[1] + "px";
+    dot.style.height = s[1] + "px";
+    b.appendChild(dot);
+    b.addEventListener("click", function () {
+      tool.size = s[0];
+      Array.prototype.forEach.call(sizesEl.children, function (el) {
+        el.setAttribute("aria-pressed", el === b ? "true" : "false");
+      });
+    });
+    sizesEl.appendChild(b);
+  });
+  function selectTool(color, eraser) {
+    tool.color = color;
+    tool.eraser = eraser;
+    Array.prototype.forEach.call(colorsEl.children, function (el) {
+      el.setAttribute("aria-pressed", (!eraser && el.dataset.color === color) ? "true" : "false");
+    });
+    eraserBtn.setAttribute("aria-pressed", eraser ? "true" : "false");
+  }
+  eraserBtn.addEventListener("click", function () { selectTool(tool.color, true); });
+
+  function setStatus(state) {
+    if (state) eraserBtn.dataset.status = state;
+    else delete eraserBtn.dataset.status;
+  }
+
+  /* Disegno + gesto con due dita verso il basso */
+  var pointers = new Map();
+  var drawing = false;
+  var lastPoint = null;
+  var gesture = null;
+
+  function pointOf(e) {
+    var rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  function strokeTo(p) {
+    ctx.strokeStyle = tool.eraser ? "#ffffff" : tool.color;
+    ctx.lineWidth = tool.eraser ? Math.max(26, tool.size * 5) : tool.size;
+    ctx.beginPath();
+    ctx.moveTo(lastPoint.x, lastPoint.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    lastPoint = p;
+    if (!tool.eraser) hasDrawing = true;
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      drawing = false;
+      var prev = undoStack.pop();
+      if (prev) restoreFrom(prev.img, prev.had);
+      undoBtn.disabled = undoStack.length === 0;
+      var pts = Array.from(pointers.values());
+      gesture = { startY: (pts[0].y + pts[1].y) / 2, opened: false };
+      return;
+    }
+    if (pointers.size > 2 || gesture) return;
+    pushHistory();
+    drawing = true;
+    lastPoint = pointOf(e);
+    setStatus("");
+    strokeTo({ x: lastPoint.x + 0.01, y: lastPoint.y + 0.01 });
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture && pointers.size >= 2) {
+      var pts = Array.from(pointers.values());
+      var avgY = (pts[0].y + pts[1].y) / 2;
+      if (!gesture.opened && avgY - gesture.startY > 80) {
+        gesture.opened = true;
+        openMenu();
+      }
+      return;
+    }
+    if (!drawing || e.pointerId !== Array.from(pointers.keys())[0]) return;
+    e.preventDefault();
+    var events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (var i = 0; i < events.length; i++) strokeTo(pointOf(events[i]));
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) { drawing = false; gesture = null; lastPoint = null; }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  /* ---------- Invio ---------- */
+  function fetchTimeout(url, options, ms) {
+    options = options || {};
+    if (!("AbortController" in window)) return fetch(url, options);
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, ms || 25000);
+    options.signal = controller.signal;
+    return fetch(url, options).then(function (res) {
+      clearTimeout(timer);
+      return res;
+    }).catch(function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+  function sendError(message) {
+    var err = new Error(message);
+    err.userMessage = message;
+    return err;
+  }
+
+  function sendEmail(blob, cfg, subject, message) {
+    var form = new FormData();
+    form.append("_subject", subject);
+    form.append("_captcha", "false");
+    form.append("_template", "basic");
+    form.append("message", message);
+    form.append("attachment", blob, "disegno.png");
+    var path = encodeURIComponent(cfg.email.trim()).replace(/%40/g, "@");
+    return fetchTimeout("https://formsubmit.co/ajax/" + path, {
+      method: "POST",
+      body: form,
+      headers: { "Accept": "application/json" }
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (res.ok && data && (data.success === true || data.success === "true")) return data;
+        var detail = data && data.message ? String(data.message) : "";
+        if (/activ/i.test(detail)) {
+          throw sendError("Manca l'attivazione una tantum: FormSubmit ha mandato un'email a " +
+            cfg.email.trim() + " — aprila (controlla anche Spam e Promozioni), premi «Activate Form», " +
+            "poi riprova. Finché non attivi, le email non partono.");
+        }
+        if (/web server|html file/i.test(detail)) {
+          throw sendError("FormSubmit ha rifiutato l'invio perché non riconosce la pagina di " +
+            "provenienza. Riprova dalla pagina pubblicata online, non da un file salvato sul telefono.");
+        }
+        if (/email address|formatted|invalid/i.test(detail)) {
+          throw sendError("FormSubmit dice che l'indirizzo email non è valido: controlla " +
+            cfg.email.trim() + " nelle impostazioni e riprova.");
+        }
+        throw sendError("FormSubmit ha rifiutato l'invio" + (detail ? " (" + detail + ")" : "") +
+          ". Controlla connessione e indirizzo email, poi riprova.");
+      });
+    }).catch(function (err) {
+      if (err && err.userMessage) throw err;
+      throw sendError("Non riesco a contattare il servizio email (FormSubmit). " +
+        "Controlla la connessione del telefono e riprova.");
+    });
+  }
+
+  function sendTelegram(blob, cfg, caption) {
+    var form = new FormData();
+    form.append("chat_id", cfg.tgChat.trim());
+    form.append("caption", caption);
+    form.append("photo", blob, "disegno.png");
+    return fetchTimeout("https://api.telegram.org/bot" + cfg.tgToken.trim() + "/sendPhoto", {
+      method: "POST",
+      body: form
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok || !data || data.ok !== true) {
+          throw sendError("Telegram ha rifiutato l'invio" +
+            (data && data.description ? " (" + data.description + ")" : "") +
+            ". Controlla token e Chat ID nelle impostazioni e riprova.");
+        }
+        return data;
+      });
+    }).catch(function (err) {
+      if (err && err.userMessage) throw err;
+      throw sendError("Non riesco a contattare Telegram. Controlla la connessione e riprova.");
+    });
+  }
+
+  function sendDrawing(blob, opts) {
+    var cfg = activeConfig();
+    if (!configComplete(cfg)) {
+      return Promise.reject(sendError("Nessun canale configurato: " + configProblem(cfg) +
+        " Il disegno non è partito, ma resta salvato in «Ultimo disegno»."));
+    }
+    if (cfg.channel === "telegram") return sendTelegram(blob, cfg, opts.caption);
+    return sendEmail(blob, cfg, opts.subject, opts.message);
+  }
+  function canvasBlob(c) {
+    return new Promise(function (resolve) {
+      if (c.toBlob) c.toBlob(resolve, "image/png");
+      else resolve(null);
+    });
+  }
+  function dataUrlToBlob(dataURL) {
+    var parts = dataURL.split(",");
+    var mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/png";
+    var bin = atob(parts[1]);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  /* ---------- Ultimo disegno / errori ---------- */
+  var lastWrap = document.getElementById("lastWrap");
+  var recoverBtn = document.getElementById("recoverBtn");
+  var resendBtn = document.getElementById("resendBtn");
+  var lastErrorEl = document.getElementById("lastError");
+  var lastDataURL = ""; /* solo in memoria, per questa sessione */
+
+  function refreshLast() {
+    if (!lastWrap) return;
+    if (lastDataURL) {
+      lastWrap.innerHTML = "";
+      var card = document.createElement("div");
+      card.className = "last-card";
+      var img = document.createElement("img");
+      img.src = lastDataURL;
+      img.alt = "Ultimo disegno cancellato dal foglio";
+      card.appendChild(img);
+      lastWrap.appendChild(card);
+      recoverBtn.disabled = false;
+      resendBtn.disabled = false;
+    } else {
+      lastWrap.innerHTML = '<div class="last-empty">Nessun disegno ancora. Quando qualcuno disegna ' +
+        'e preme «Cancella», l\'ultimo disegno resta qui finché la pagina resta aperta, ' +
+        'anche se l\'invio non riesce.</div>';
+      recoverBtn.disabled = true;
+      resendBtn.disabled = true;
+    }
+  }
+  function recordError(err) {
+    var msg = (err && err.userMessage) ||
+      "Invio non riuscito. Controlla la connessione e i dati del canale scelto, poi riprova.";
+    if (lastErrorEl) lastErrorEl.textContent = "Ultimo invio non riuscito: " + msg;
+    return msg;
+  }
+  function clearError() {
+    if (lastErrorEl) lastErrorEl.textContent = "";
+  }
+  refreshLast();
+
+  if (recoverBtn) recoverBtn.addEventListener("click", function () {
+    if (!lastDataURL) return;
+    pushHistory();
+    restoreFrom(lastDataURL, true);
+    closeMenu();
+  });
+  if (resendBtn) resendBtn.addEventListener("click", function () {
+    if (!lastDataURL) return;
+    resendBtn.disabled = true;
+    setMsg(channelMsg, "Invio in corso…", "info");
+    sendDrawing(dataUrlToBlob(lastDataURL), {
+      subject: "Foglio da Disegno: disegno",
+      message: "Ecco il disegno fatto sul foglio.",
+      caption: "Disegno dal foglio"
+    }).then(function () {
+      clearError();
+      setStatus("ok");
+      setMsg(channelMsg, "Disegno inviato di nuovo. Controlla " +
+        (activeConfig().channel === "telegram" ? "Telegram." : "la tua email."), "ok");
+    }).catch(function (err) {
+      setStatus("bad");
+      setMsg(channelMsg, recordError(err), "bad");
+    }).then(function () { resendBtn.disabled = false; });
+  });
+
+  /* ---------- Pulsante Cancella: cattura, invia in silenzio, svuota ---------- */
+  var sending = false;
+  cancelBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  cancelBtn.addEventListener("click", function () {
+    /* Dopo la pressione lunga per il QR, il rilascio non deve cancellare/inviare */
+    if (typeof suppressCancelUntil === "number" && Date.now() < suppressCancelUntil) return;
+    if (sending) return;
+    if (!hasDrawing) { clearSheet(); return; }
+    var exportC = snapshotCanvas(1600);
+    lastDataURL = snapshotCanvas(1200).toDataURL("image/png");
+    refreshLast();
+    clearSheet();
+    undoStack = [];
+    undoBtn.disabled = true;
+    sending = true;
+    setStatus("sending");
+    canvasBlob(exportC).then(function (blob) {
+      if (!blob) throw sendError("Non sono riuscito a preparare l'immagine del disegno. Riprova.");
+      return sendDrawing(blob, {
+        subject: "Foglio da Disegno: disegno",
+        message: "Ecco il disegno fatto sul foglio.",
+        caption: "Disegno dal foglio"
+      });
+    }).then(function () {
+      setStatus("ok");
+      clearError();
+    }).catch(function (err) {
+      setStatus("bad");
+      recordError(err);
+    }).then(function () { sending = false; });
+  });
+
+  /* ---------- Impostazioni (menù nascosto) ---------- */
+  var menu = document.getElementById("menu");
+  var backdrop = document.getElementById("menuBackdrop");
+  var channelMsg = document.getElementById("channelMsg");
+  var emailInput = document.getElementById("emailInput");
+  var tgTokenInput = document.getElementById("tgTokenInput");
+  var tgChatInput = document.getElementById("tgChatInput");
+
+  function setMsg(el, text, kind) {
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "msg " + (kind || "info");
+  }
+  function openMenu() {
+    menu.classList.add("open");
+    backdrop.classList.add("open");
+    menu.setAttribute("aria-hidden", "false");
+    menu.scrollTop = 0;
+  }
+  function closeMenu() {
+    menu.classList.remove("open");
+    backdrop.classList.remove("open");
+    menu.setAttribute("aria-hidden", "true");
+  }
+  document.getElementById("closeMenuBtn").addEventListener("click", closeMenu);
+  backdrop.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeMenu();
+  });
+
+  /* Alternativa al gesto: pressione lunga sul titolo */
+  var brand = document.getElementById("brand");
+  var brandTimer = null;
+  brand.addEventListener("pointerdown", function () {
+    clearTimeout(brandTimer);
+    brandTimer = setTimeout(openMenu, 1100);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+    brand.addEventListener(ev, function () { clearTimeout(brandTimer); });
+  });
+  brand.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  /* Canale */
+  var channelBtns = Array.prototype.slice.call(document.querySelectorAll(".channel-btn"));
+  function showChannel() {
+    channelBtns.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.channel === config.channel ? "true" : "false");
+    });
+    document.getElementById("panelEmail").hidden = config.channel !== "email";
+    document.getElementById("panelTelegram").hidden = config.channel !== "telegram";
+  }
+  channelBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      config.channel = b.dataset.channel;
+      setMsg(channelMsg, "", "info");
+      showChannel();
+      afterConfigChange();
+    });
+  });
+
+  /* Campi: riempiti dai dati letti dopo il # nell'indirizzo, se ci sono */
+  function applyConfigToFields() {
+    emailInput.value = config.email || "";
+    tgTokenInput.value = config.tgToken || "";
+    tgChatInput.value = config.tgChat || "";
+    showChannel();
+    refreshLinks();
+  }
+  applyConfigToFields();
+  /* Se si apre il link personale a pagina già aperta, i dati si aggiornano */
+  window.addEventListener("hashchange", function () {
+    config = readConfigFromHash();
+    applyConfigToFields();
+  });
+
+  emailInput.addEventListener("input", function () {
+    config.email = emailInput.value.trim();
+    afterConfigChange();
+  });
+  tgTokenInput.addEventListener("input", function () {
+    config.tgToken = tgTokenInput.value.trim();
+    afterConfigChange();
+  });
+  tgChatInput.addEventListener("input", function () {
+    config.tgChat = tgChatInput.value.trim();
+    afterConfigChange();
+  });
+
+  /* Trova il Chat ID dai messaggi ricevuti dal bot */
+  document.getElementById("findChatBtn").addEventListener("click", function () {
+    var token = tgTokenInput.value.trim();
+    if (!/.+:.+/.test(token)) {
+      setMsg(channelMsg, "Prima incolla il token del bot qui sopra, poi riprova.", "bad");
+      return;
+    }
+    setMsg(channelMsg, "Cerco il tuo Chat ID…", "info");
+    fetchTimeout("https://api.telegram.org/bot" + token + "/getUpdates", { method: "GET" }, 20000)
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (!data || data.ok !== true) {
+          throw sendError("Telegram ha rifiutato la richiesta" +
+            (data && data.description ? " (" + data.description + ")" : "") +
+            ". Controlla di aver incollato il token giusto.");
+        }
+        var updates = data.result || [];
+        for (var i = updates.length - 1; i >= 0; i--) {
+          var u = updates[i];
+          var chat = (u.message && u.message.chat) ||
+                     (u.edited_message && u.edited_message.chat) ||
+                     (u.my_chat_member && u.my_chat_member.chat);
+          if (chat && chat.id) {
+            tgChatInput.value = String(chat.id);
+            config.tgChat = String(chat.id);
+            tgChatInput.value = config.tgChat;
+            afterConfigChange();
+            setMsg(channelMsg, "Chat ID trovato: " + chat.id +
+              ". Il link personale qui sotto è aggiornato: salvalo, poi premi «Prova invio».", "ok");
+            return;
+          }
+        }
+        setMsg(channelMsg, "Nessun messaggio trovato. Apri Telegram, cerca il tuo bot, " +
+          "mandagli /start e poi riprova.", "bad");
+      })
+      .catch(function (err) {
+        setMsg(channelMsg, (err && err.userMessage) ||
+          "Non riesco a contattare Telegram. Controlla token e connessione, poi riprova.", "bad");
+      });
+  });
+
+  /* Prova invio con un disegno di esempio */
+  document.getElementById("testBtn").addEventListener("click", function () {
+    var cfg = activeConfig();
+    var problem = configProblem(cfg);
+    if (problem) { setMsg(channelMsg, problem, "bad"); return; }
+    var c = document.createElement("canvas");
+    c.width = 900; c.height = 560;
+    var g = c.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = "#d93b3b"; g.lineWidth = 10; g.lineCap = "round"; g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(150, 380);
+    g.bezierCurveTo(280, 140, 420, 480, 540, 240);
+    g.bezierCurveTo(620, 90, 720, 300, 770, 200);
+    g.stroke();
+    g.fillStyle = "#23252d";
+    g.font = "600 44px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    g.textAlign = "center";
+    g.fillText("Prova di invio", 450, 500);
+    setMsg(channelMsg, "Invio di prova in corso…", "info");
+    canvasBlob(c).then(function (blob) {
+      return sendDrawing(blob, {
+        subject: "Foglio da Disegno: prova di invio",
+        message: "Questa è una prova: se leggi questa email, gli invii funzionano.",
+        caption: "Prova di invio dal foglio"
+      });
+    }).then(function () {
+      clearError();
+      setStatus("ok");
+      setMsg(channelMsg, cfg.channel === "telegram"
+        ? "Prova inviata. Controlla Telegram: nella chat con il tuo bot deve esserci la foto di prova."
+        : "Prova inviata a " + cfg.email.trim() + ". Controlla la posta in arrivo (e lo Spam): " +
+          "se è la prima volta, conferma prima l'attivazione.", "ok");
+    }).catch(function (err) {
+      setStatus("bad");
+      setMsg(channelMsg, recordError(err), "bad");
+    });
+  });
+
+  /* ---------- Link personale e indirizzo per lo spettatore ---------- */
+  var personalUrlInput = document.getElementById("personalUrlInput");
+  var copyPersonalBtn = document.getElementById("copyPersonalBtn");
+  var openPersonalBtn = document.getElementById("openPersonalBtn");
+  var personalMsg = document.getElementById("personalMsg");
+  var spectatorUrlInput = document.getElementById("spectatorUrlInput");
+  var copySpectatorBtn = document.getElementById("copySpectatorBtn");
+  var spectatorMsg = document.getElementById("spectatorMsg");
+  var qrCard = document.getElementById("qrCard");
+  var qrBox = document.getElementById("qrBox");
+  var qrOverlay = document.getElementById("qrOverlay");
+  var qrFullBox = document.getElementById("qrFullBox");
+
+  function refreshPersonal() {
+    if (!personalUrlInput) return;
+    var url = personalUrl();
+    personalUrlInput.value = url;
+    copyPersonalBtn.disabled = !url;
+    openPersonalBtn.disabled = !url;
+  }
+  function refreshLinks() {
+    refreshPersonal();
+    refreshSpectator();
+  }
+  /* Appena i dati sono completi, anche l'indirizzo in alto diventa il
+     link personale: così «Aggiungi a schermata Home» salva quello giusto. */
+  function syncHash() {
+    if (!configComplete(config)) return;
+    try { window.history.replaceState(null, "", hashFor(config)); } catch (e) {}
+  }
+  function afterConfigChange() {
+    refreshLinks();
+    syncHash();
+  }
+  function copyLink(url, inputEl, msgEl, okText) {
+    function done() { setMsg(msgEl, okText, "ok"); }
+    function fallback() {
+      inputEl.focus();
+      inputEl.select();
+      try {
+        if (document.execCommand("copy")) { done(); return; }
+      } catch (e) {}
+      setMsg(msgEl, "Copia non riuscita: tieni premuto sull'indirizzo qui sopra e copialo a mano.", "bad");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(fallback);
+    } else fallback();
+  }
+  copyPersonalBtn.addEventListener("click", function () {
+    var url = personalUrl();
+    if (!url) return;
+    copyLink(url, personalUrlInput, personalMsg,
+      "Link personale copiato: salvalo nei preferiti o nella schermata Home, e non mandarlo a nessuno.");
+  });
+  openPersonalBtn.addEventListener("click", function () {
+    var url = personalUrl();
+    if (!url) return;
+    setMsg(personalMsg, "Questo è il tuo link personale: ora salvalo nei preferiti " +
+      "o aggiungi la pagina alla schermata Home.", "ok");
+    window.location.href = url;
+  });
+
+  function drawQr(el, text, size) {
+    el.innerHTML = "";
+    if (typeof QRCode === "undefined") return false;
+    new QRCode(el, {
+      text: text,
+      width: size,
+      height: size,
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    return true;
+  }
+  function refreshSpectator() {
+    if (!spectatorUrlInput) return;
+    var url = spectatorUrl();
+    spectatorUrlInput.value = url;
+    copySpectatorBtn.disabled = !url;
+    if (url) {
+      qrCard.hidden = false;
+      if (!drawQr(qrBox, url, 220)) {
+        qrBox.textContent = "Codice QR non disponibile senza connessione: usa «Copia indirizzo».";
+      }
+      if (!spectatorMsg.textContent) setMsg(spectatorMsg, "", "info");
+    } else {
+      qrCard.hidden = true;
+      qrBox.innerHTML = "";
+    }
+  }
+  copySpectatorBtn.addEventListener("click", function () {
+    var url = spectatorUrl();
+    if (!url) return;
+    copyLink(url, spectatorUrlInput, spectatorMsg,
+      "Indirizzo copiato: incollalo dove vuoi mandarlo allo spettatore.");
+  });
+
+  /* QR a tutto schermo: pressione lunga su «Cancella», un tocco chiude.
+     La pressione lunga non deve far partire la cancellazione/invio. */
+  var longPressTimer = null;
+  var longPressFired = false;
+  var suppressCancelUntil = 0;
+  cancelBtn.addEventListener("pointerdown", function () {
+    longPressFired = false;
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(function () {
+      var url = spectatorUrl();
+      if (!url) return;
+      longPressFired = true;
+      if (drawQr(qrFullBox, url, 420)) qrOverlay.hidden = false;
+    }, 750);
+  });
+  function endLongPress() {
+    clearTimeout(longPressTimer);
+    if (longPressFired) {
+      suppressCancelUntil = Date.now() + 700;
+      longPressFired = false;
+    }
+  }
+  cancelBtn.addEventListener("pointerup", endLongPress);
+  cancelBtn.addEventListener("pointercancel", endLongPress);
+  cancelBtn.addEventListener("pointerleave", function () { clearTimeout(longPressTimer); });
+  qrOverlay.addEventListener("pointerdown", function () { qrOverlay.hidden = true; });
+
+  showChannel();
+  refreshLinks();
+})();
+</script>
+</body>
+</html>
