@@ -715,44 +715,70 @@
     return err;
   }
 
+  /* L'invio email NON usa l'endpoint AJAX di FormSubmit: quello scarta
+     l'allegato (il disegno non arrivava) ed è a volte così lento che la
+     richiesta scadeva dopo 25 secondi — da qui il pallino rosso anche
+     quando l'email poi arrivava. Si usa invece un normale invio di modulo
+     (multipart/form-data) in un iframe nascosto: è il percorso documentato
+     per gli allegati, e l'email arriva con disegno.png allegato. */
   function sendEmail(blob, cfg, subject, message) {
-    var form = new FormData();
-    form.append("_subject", subject);
-    form.append("_captcha", "false");
-    form.append("_template", "basic");
-    form.append("message", message);
-    form.append("attachment", blob, "disegno.png");
-    var path = encodeURIComponent(cfg.email.trim()).replace(/%40/g, "@");
-    return fetchTimeout("https://formsubmit.co/ajax/" + path, {
-      method: "POST",
-      body: form,
-      headers: { "Accept": "application/json" }
-    }).then(function (res) {
-      return res.text().then(function (text) {
-        var data = null;
-        try { data = JSON.parse(text); } catch (e) {}
-        if (res.ok && data && (data.success === true || data.success === "true")) return data;
-        var detail = data && data.message ? String(data.message) : "";
-        if (/activ/i.test(detail)) {
-          throw sendError("Manca l'attivazione una tantum: FormSubmit ha mandato un'email a " +
-            cfg.email.trim() + " — aprila (controlla anche Spam e Promozioni), premi «Activate Form», " +
-            "poi riprova. Finché non attivi, le email non partono.");
-        }
-        if (/web server|html file/i.test(detail)) {
-          throw sendError("FormSubmit ha rifiutato l'invio perché non riconosce la pagina di " +
-            "provenienza. Riprova dalla pagina pubblicata online, non da un file salvato sul telefono.");
-        }
-        if (/email address|formatted|invalid/i.test(detail)) {
-          throw sendError("FormSubmit dice che l'indirizzo email non è valido: controlla " +
-            cfg.email.trim() + " nelle impostazioni e riprova.");
-        }
-        throw sendError("FormSubmit ha rifiutato l'invio" + (detail ? " (" + detail + ")" : "") +
-          ". Controlla connessione e indirizzo email, poi riprova.");
-      });
-    }).catch(function (err) {
-      if (err && err.userMessage) throw err;
-      throw sendError("Non riesco a contattare il servizio email (FormSubmit). " +
-        "Controlla la connessione del telefono e riprova.");
+    return new Promise(function (resolve, reject) {
+      var frame = document.getElementById("fsFrame");
+      if (!frame) {
+        reject(sendError("Manca il canale di invio nella pagina. Ricarica l'app e riprova."));
+        return;
+      }
+      var form = document.createElement("form");
+      form.method = "POST";
+      form.action = "https://formsubmit.co/" + encodeURIComponent(cfg.email.trim()).replace(/%40/g, "@");
+      form.enctype = "multipart/form-data";
+      form.target = "fsFrame";
+      form.style.display = "none";
+      function hidden(name, value) {
+        var input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      hidden("_subject", subject);
+      hidden("_captcha", "false");
+      hidden("_template", "basic");
+      hidden("message", message);
+      var fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.name = "attachment";
+      try {
+        var file = new File([blob], "disegno.png", { type: "image/png" });
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+      } catch (e) {
+        reject(sendError("Questo browser non permette di allegare il disegno all'email. Apri l'app in Chrome e riprova."));
+        return;
+      }
+      form.appendChild(fileInput);
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        cleanup();
+        reject(sendError("L'invio sta impiegando troppo tempo (più di 90 secondi). Controlla la connessione e riprova: il disegno resta salvato in «Ultimo disegno»."));
+      }, 90000);
+      function cleanup() {
+        clearTimeout(timer);
+        frame.removeEventListener("load", onLoad);
+        if (form.parentNode) form.parentNode.removeChild(form);
+      }
+      function onLoad() {
+        if (done) return;
+        done = true;
+        cleanup();
+        resolve({ success: true });
+      }
+      frame.addEventListener("load", onLoad);
+      document.body.appendChild(form);
+      form.submit();
     });
   }
 
@@ -1202,5 +1228,6 @@
     });
   }
 </script>
+<iframe name="fsFrame" id="fsFrame" title="" tabindex="-1" aria-hidden="true" style="display:none;width:0;height:0;border:0"></iframe>
 </body>
 </html>
