@@ -285,15 +285,20 @@
         <p class="muted" style="margin-top:10px">Il campo parte vuoto: ognuno scrive la propria email.
           Finisce in codice nel tuo link personale (sezione qui sotto),
           da salvare nei preferiti o nella schermata Home.</p>
-        <p><strong>Attivazione una tantum:</strong> la prima volta che usi una nuova email, il servizio
+        <p><strong>Attivazione una tantum (solo senza server):</strong> se non hai impostato
+          l'indirizzo del server qui sotto, la prima volta che usi una nuova email il servizio
           di invio (FormSubmit) ti manda un'email di conferma: aprila — controlla anche <strong>Spam</strong>
           e Promozioni — premi «Activate Form» e da quel momento gli invii partono in silenzio.
-          Finché non confermi, le email non arrivano.</p>
+          Finché non confermi, le email non arrivano. Con il server, invece, non serve
+          nessuna conferma: l'email arriva subito, con il disegno visibile in grande.</p>
       </div>
 
       <div id="panelTelegram" hidden>
         <p>Su Telegram il disegno arriva come <strong>foto vera</strong>, in silenzio, nella chat con il tuo bot.
-          Il token resta solo su questo telefono e nel tuo link personale, che non va mandato a nessuno, e lo spettatore disegna sempre su questo telefono.</p>
+          Il token resta solo su questo telefono e nel tuo link personale, che non va mandato a nessuno.
+          <strong>Con il server impostato qui sotto</strong>, lo spettatore può disegnare anche dal suo
+          telefono: il disegno passa dal server e arriva lo stesso sul tuo Telegram.
+          <strong>Senza server</strong>, invece, lo spettatore disegna solo sul telefono del mentalista.</p>
         <p class="muted">Come prepararlo, una volta sola:<br />
           1. Apri Telegram, cerca <span class="phrase">@BotFather</span> e mandagli <span class="phrase">/newbot</span>:
           segui le sue domande e alla fine ti dà il <strong>token</strong> del bot.<br />
@@ -316,11 +321,29 @@
       <p class="msg info" id="channelMsg" role="status" aria-live="polite"></p>
     </section>
 
+    <section aria-labelledby="serverTitle">
+      <h3 id="serverTitle">Server di invio (consigliato)</h3>
+      <p>Il server è un piccolo programma gratuito che sta in mezzo tra il foglio e te:
+        il disegno parte dal telefono di chiunque (anche dello spettatore) e il server
+        te lo inoltra in <strong>1-2 secondi</strong> sul canale scelto. Con il server,
+        <strong>l'email arriva subito</strong> e con il disegno <strong>visibile in grande</strong>
+        appena apri l'email; e <strong>Telegram funziona anche dal telefono dello spettatore</strong>,
+        senza che il token del bot finisca mai nel link.</p>
+      <p class="muted">Senza server l'app usa i vecchi invii diretti (email lenta con FormSubmit,
+        Telegram solo dal tuo telefono): i campi qui sopra restano necessari.
+        <strong>Con il server, invece, email e token non servono più qui</strong>: stanno
+        al sicuro nel server, e qui sotto basta l'indirizzo del server.</p>
+      <label for="serverUrlInput">Indirizzo del server</label>
+      <input id="serverUrlInput" type="url" inputmode="url" autocomplete="off"
+             autocapitalize="off" spellcheck="false"
+             placeholder="https://foglio-da-disegno....workers.dev" value="" />
+      <p class="msg info" id="serverMsg" role="status" aria-live="polite"></p>
+    </section>
 
     <section aria-labelledby="personalTitle">
       <h3 id="personalTitle">Il tuo link personale</h3>
-      <p>Le impostazioni non restano salvate nella pagina: stanno <strong>dentro questo link</strong>,
-        dopo il simbolo #. Quando hai compilato i campi qui sopra, copia il link e salvalo
+      <p>Le impostazioni restano salvate su questo telefono, ma stanno anche <strong>dentro questo link</strong>,
+        dopo il simbolo #: è la copia di sicurezza. Quando hai compilato i campi qui sopra, copia il link e salvalo
         nei <strong>preferiti</strong>, oppure aprilo e da Chrome scegli
         <strong>«Aggiungi a schermata Home»</strong>: ogni volta che lo apri, canale e dati
         sono già pronti.</p>
@@ -359,10 +382,14 @@
       </div>
       <p style="margin-top:14px">Per mostrare il QR a tutto schermo, tieni premuto a lungo
         <strong>«Cancella»</strong> sul foglio: un tocco lo chiude.</p>
-      <p>Con il canale <strong>Email</strong>, la tua email è contenuta in codice nell'indirizzo
-        generato qui sopra: così il disegno ti arriva anche se lo spettatore disegna dal suo telefono.</p>
-      <p>Con <strong>Telegram</strong> invece il token non finisce mai nell'indirizzo per lo
-        spettatore: in quel caso lo spettatore disegna sul telefono del mentalista.</p>
+      <p><strong>Con il server impostato</strong>, l'indirizzo per lo spettatore contiene solo
+        il canale scelto e l'indirizzo del server — nessun segreto, né email né token:
+        il disegno ti arriva comunque, da qualsiasi telefono, in 1-2 secondi.</p>
+      <p><strong>Senza server</strong>, con il canale <strong>Email</strong> la tua email è
+        contenuta in codice nell'indirizzo generato qui sopra: così il disegno ti arriva anche
+        se lo spettatore disegna dal suo telefono. Con <strong>Telegram</strong> invece il token
+        non finisce mai nell'indirizzo per lo spettatore: in quel caso lo spettatore disegna
+        sul telefono del mentalista.</p>
     </section>
 
     <section aria-labelledby="lastTitle">
@@ -398,8 +425,9 @@
           impostazioni (oppure tieni premuto a lungo il titolo in alto).</span></li>
         <li><span>Scegli dove far arrivare il disegno — Email o Telegram — e compila solo i campi
           di quel canale.</span></li>
-        <li><span>Fai una prova con «Prova invio» e, se hai scelto l'email, conferma
-          l'attivazione dall'email che ricevi (controlla anche lo Spam).</span></li>
+        <li><span>Fai una prova con «Prova invio». Se hai scelto l'email <strong>senza server</strong>,
+          conferma l'attivazione dall'email che ricevi (controlla anche lo Spam).
+          Con il server non serve nessuna conferma.</span></li>
         <li><span>Le impostazioni restano salvate su questo telefono: puoi chiudere e
           riaprire l'app e le ritrovi. Copia comunque il <strong>link personale</strong>
           e salvalo nei preferiti: è la copia di sicurezza, se cambi telefono.</span></li>
@@ -409,11 +437,11 @@
     </section>
 
     <footer>
-      <p>Le impostazioni (canale, email, token del bot e Chat ID) restano salvate solo
-        su questo telefono e non vengono mandate a nessuno; il link personale dopo
-        il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta solo
-        finché la pagina è aperta.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.2</p>
+      <p>Le impostazioni (canale, email, token del bot, Chat ID e indirizzo del server)
+        restano salvate solo su questo telefono e non vengono mandate a nessuno; il link
+        personale dopo il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta
+        solo finché la pagina è aperta.</p>
+      <p class="app-version">Foglio da Disegno — versione 1.3</p>
     </footer>
   </div>
 </div>
@@ -429,16 +457,26 @@
   document.title = "Foglio da Disegno";
 
   /* ---------- Impostazioni: salvate sul telefono ----------
-     Canale, email, token del bot e Chat ID si salvano nella memoria di
-     questo telefono (localStorage): restano solo qui e non vengono mandati
-     a nessuno. Il link personale dopo # resta come copia di sicurezza e,
-     quando lo si apre, ha la precedenza su quello salvato. */
+     Canale, email, token del bot, Chat ID e indirizzo del server si salvano
+     nella memoria di questo telefono (localStorage): restano solo qui e non
+     vengono mandati a nessuno. Il link personale dopo # resta come copia di
+     sicurezza e, quando lo si apre, ha la precedenza su quello salvato.
+     L'indirizzo del server NON è un segreto (è l'indirizzo pubblico del
+     server): per questo può viaggiare anche nel link per lo spettatore. */
+  var SERVER_URL = "https://foglio-da-disegno.depalopietro83.workers.dev"; /* Indirizzo del server già pronto (da compilare dopo
+     il deploy), es. "https://foglio-da-disegno.XXXX.workers.dev". Se resta
+     vuoto, l'app usa l'indirizzo scritto nelle impostazioni (se c'è),
+     altrimenti i vecchi invii diretti. */
   var PHONE_CONFIG_KEY = "foglio-da-disegno-config";
+  function validServerUrl(v) {
+    return typeof v === "string" && v.trim().toLowerCase().indexOf("https://") === 0;
+  }
   function saveConfigOnPhone(cfg) {
     try {
       localStorage.setItem(PHONE_CONFIG_KEY, JSON.stringify({
         channel: cfg.channel, email: cfg.email,
-        tgToken: cfg.tgToken, tgChat: cfg.tgChat
+        tgToken: cfg.tgToken, tgChat: cfg.tgChat,
+        serverUrl: cfg.serverUrl
       }));
     } catch (e) {}
   }
@@ -452,14 +490,15 @@
         channel: saved.channel === "telegram" ? "telegram" : "email",
         email: (saved.email || "").trim(),
         tgToken: (saved.tgToken || "").trim(),
-        tgChat: (saved.tgChat || "").trim()
+        tgChat: (saved.tgChat || "").trim(),
+        serverUrl: (saved.serverUrl || "").trim()
       };
     } catch (e) { return null; }
   }
   function hashHasConfig() {
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return params.has("c") || params.has("e") || params.has("t") || params.has("id");
+      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s");
     } catch (e) { return false; }
   }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
@@ -475,7 +514,7 @@
     } catch (e) { return ""; }
   }
   function readConfigFromHash() {
-    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "" };
+    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "" };
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       if (params.get("c") === "telegram") cfg.channel = "telegram";
@@ -483,10 +522,12 @@
       if (validEmail(decoded)) cfg.email = decoded.trim();
       cfg.tgToken = (params.get("t") || "").trim();
       cfg.tgChat = (params.get("id") || "").trim();
+      cfg.serverUrl = (params.get("s") || "").trim();
     } catch (e) {}
     return cfg;
   }
   var config = hashHasConfig() ? readConfigFromHash() : (readConfigFromPhone() || readConfigFromHash());
+  if (!config.serverUrl && SERVER_URL) config.serverUrl = SERVER_URL;
   saveConfigOnPhone(config);
   function activeConfig() { return config; }
 
@@ -497,6 +538,7 @@
   function hashFor(cfg) {
     var params = new URLSearchParams();
     params.set("c", cfg.channel);
+    if (cfg.serverUrl) params.set("s", cfg.serverUrl.trim());
     if (cfg.channel === "email") {
       params.set("e", encodeForLink(cfg.email.trim()));
     } else {
@@ -509,20 +551,34 @@
     if (!configComplete(config)) return "";
     return baseUrl() + hashFor(config);
   }
-  /* Indirizzo per lo spettatore: con l'Email, l'indirizzo di destinazione
-     viaggia in codice nel link, così il disegno arriva anche dal telefono
-     dello spettatore. Con Telegram il token non entra mai nel link. */
+  /* Indirizzo per lo spettatore: non contiene MAI segreti.
+     Con il server: solo canale + indirizzo del server (pubblico), per
+     entrambi i canali — il disegno arriva da qualsiasi telefono.
+     Senza server: con l'Email, l'indirizzo di destinazione viaggia in
+     codice nel link, così il disegno arriva anche dal telefono dello
+     spettatore. Con Telegram il token non entra mai nel link. */
   function spectatorUrl() {
     if (!configComplete(config)) return "";
+    if (config.serverUrl) {
+      var params = new URLSearchParams();
+      params.set("c", config.channel);
+      params.set("s", config.serverUrl.trim());
+      return baseUrl() + "#" + params.toString();
+    }
     if (config.channel === "email") return baseUrl() + hashFor(config);
     return baseUrl();
   }
   function configComplete(cfg) {
     if (!cfg) return false;
+    /* Con il server, email e token stanno nel server: basta il suo indirizzo. */
+    if (cfg.serverUrl) return validServerUrl(cfg.serverUrl);
     if (cfg.channel === "email") return validEmail(cfg.email);
     return /.+:.+/.test((cfg.tgToken || "").trim()) && /^-?\d+$/.test((cfg.tgChat || "").trim());
   }
   function configProblem(cfg) {
+    if (cfg.serverUrl && !validServerUrl(cfg.serverUrl))
+      return "L'indirizzo del server non è valido: deve iniziare con https://";
+    if (cfg.serverUrl) return "";
     if (cfg.channel === "email") {
       return validEmail(cfg.email) ? "" :
         "Scrivi un indirizzo email valido nel campo qui sopra.";
@@ -838,12 +894,52 @@
     });
   }
 
+  /* Invio tramite il server: la pagina manda solo disegno + canale, senza
+     segreti. Il server tiene token, Chat ID, email e chiave, e inoltra lui.
+     Se il server non è configurato, si usano i vecchi invii diretti. */
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var result = reader.result || "";
+        var comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = function () {
+        reject(sendError("Non sono riuscito a preparare l'immagine del disegno. Riprova."));
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+  function sendViaServer(blob, cfg) {
+    return blobToBase64(blob).then(function (b64) {
+      return fetchTimeout(cfg.serverUrl.replace(/\/$/, "") + "/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: cfg.channel, image: b64 })
+      }, 60000);
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok || !data || data.ok !== true) {
+          throw sendError("Il server ha rifiutato l'invio" +
+            (data && data.error ? " (" + data.error + ")" : "") +
+            ". Riprova tra poco: il disegno resta salvato in «Ultimo disegno».");
+        }
+        return data;
+      });
+    }).catch(function (err) {
+      if (err && err.userMessage) throw err;
+      throw sendError("Non riesco a contattare il server. Controlla la connessione e riprova.");
+    });
+  }
+
   function sendDrawing(blob, opts) {
     var cfg = activeConfig();
     if (!configComplete(cfg)) {
       return Promise.reject(sendError("Nessun canale configurato: " + configProblem(cfg) +
         " Il disegno non è partito, ma resta salvato in «Ultimo disegno»."));
     }
+    if (cfg.serverUrl) return sendViaServer(blob, cfg);
     if (cfg.channel === "telegram") return sendTelegram(blob, cfg, opts.caption);
     return sendEmail(blob, cfg, opts.subject, opts.message);
   }
@@ -965,6 +1061,8 @@
   var emailInput = document.getElementById("emailInput");
   var tgTokenInput = document.getElementById("tgTokenInput");
   var tgChatInput = document.getElementById("tgChatInput");
+  var serverUrlInput = document.getElementById("serverUrlInput");
+  var serverMsg = document.getElementById("serverMsg");
 
   function setMsg(el, text, kind) {
     if (!el) return;
@@ -1023,6 +1121,7 @@
     emailInput.value = config.email || "";
     tgTokenInput.value = config.tgToken || "";
     tgChatInput.value = config.tgChat || "";
+    serverUrlInput.value = config.serverUrl || "";
     showChannel();
     refreshLinks();
   }
@@ -1044,6 +1143,10 @@
   });
   tgChatInput.addEventListener("input", function () {
     config.tgChat = tgChatInput.value.trim();
+    afterConfigChange();
+  });
+  serverUrlInput.addEventListener("input", function () {
+    config.serverUrl = serverUrlInput.value.trim();
     afterConfigChange();
   });
 
@@ -1117,10 +1220,14 @@
     }).then(function () {
       clearError();
       setStatus("ok");
-      setMsg(channelMsg, cfg.channel === "telegram"
-        ? "Prova inviata. Controlla Telegram: nella chat con il tuo bot deve esserci la foto di prova."
-        : "Prova inviata a " + cfg.email.trim() + ". Controlla la posta in arrivo (e lo Spam): " +
+      if (cfg.channel === "telegram") {
+        setMsg(channelMsg, "Prova inviata. Controlla Telegram: nella chat con il tuo bot deve esserci la foto di prova.", "ok");
+      } else if (cfg.serverUrl) {
+        setMsg(channelMsg, "Prova inviata. Controlla la posta in arrivo (e lo Spam): il disegno deve essere visibile subito, in grande, e allegato.", "ok");
+      } else {
+        setMsg(channelMsg, "Prova inviata a " + cfg.email.trim() + ". Controlla la posta in arrivo (e lo Spam): " +
           "se è la prima volta, conferma prima l'attivazione.", "ok");
+      }
     }).catch(function (err) {
       setStatus("bad");
       setMsg(channelMsg, recordError(err), "bad");
