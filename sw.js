@@ -1,7 +1,7 @@
 /* Service worker di Foglio da Disegno: mette in cache solo i file statici
    dell'app (pagina, manifest, icone) così Chrome può installarla.
    Non salva impostazioni né disegni: quelli restano fuori dal browser. */
-const CACHE = "foglio-da-disegno-v3";
+const CACHE = "foglio-da-disegno-v4";
 const ASSETS = [
   "./",
   "./index.html",

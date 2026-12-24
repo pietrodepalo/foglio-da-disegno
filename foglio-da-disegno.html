@@ -293,7 +293,7 @@
 
       <div id="panelTelegram" hidden>
         <p>Su Telegram il disegno arriva come <strong>foto vera</strong>, in silenzio, nella chat con il tuo bot.
-          Il token finisce solo nel tuo link personale, che non va mandato a nessuno, e lo spettatore disegna sempre su questo telefono.</p>
+          Il token resta solo su questo telefono e nel tuo link personale, che non va mandato a nessuno, e lo spettatore disegna sempre su questo telefono.</p>
         <p class="muted">Come prepararlo, una volta sola:<br />
           1. Apri Telegram, cerca <span class="phrase">@BotFather</span> e mandagli <span class="phrase">/newbot</span>:
           segui le sue domande e alla fine ti dà il <strong>token</strong> del bot.<br />
@@ -400,19 +400,20 @@
           di quel canale.</span></li>
         <li><span>Fai una prova con «Prova invio» e, se hai scelto l'email, conferma
           l'attivazione dall'email che ricevi (controlla anche lo Spam).</span></li>
-        <li><span>Copia il <strong>link personale</strong> e salvalo nei preferiti o nella
-          schermata Home: è lì dentro che restano le tue impostazioni, la pagina da sola
-          non salva niente. Da ora in poi apri sempre quel link.</span></li>
+        <li><span>Le impostazioni restano salvate su questo telefono: puoi chiudere e
+          riaprire l'app e le ritrovi. Copia comunque il <strong>link personale</strong>
+          e salvalo nei preferiti: è la copia di sicurezza, se cambi telefono.</span></li>
         <li><span>Chiudi le impostazioni e lascia disegnare. Poi fai premere «Cancella»:
           il disegno scompare dal foglio e ti arriva sul canale scelto.</span></li>
       </ol>
     </section>
 
     <footer>
-      <p>La pagina non salva niente: email e token stanno solo nel tuo link personale,
-        dopo il simbolo #, e l'ultimo disegno resta solo finché la pagina è aperta.
-        Senza link personale, la pagina si apre con i campi vuoti.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.1</p>
+      <p>Le impostazioni (canale, email, token del bot e Chat ID) restano salvate solo
+        su questo telefono e non vengono mandate a nessuno; il link personale dopo
+        il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta solo
+        finché la pagina è aperta.</p>
+      <p class="app-version">Foglio da Disegno — versione 1.2</p>
     </footer>
   </div>
 </div>
@@ -427,10 +428,40 @@
   "use strict";
   document.title = "Foglio da Disegno";
 
-  /* ---------- Impostazioni: solo nel link personale, dopo il # ----------
-     La pagina non salva niente sul telefono: canale, email (in codice),
-     token del bot e Chat ID si leggono dai parametri dopo # nell'indirizzo
-     e valgono per questa sessione. */
+  /* ---------- Impostazioni: salvate sul telefono ----------
+     Canale, email, token del bot e Chat ID si salvano nella memoria di
+     questo telefono (localStorage): restano solo qui e non vengono mandati
+     a nessuno. Il link personale dopo # resta come copia di sicurezza e,
+     quando lo si apre, ha la precedenza su quello salvato. */
+  var PHONE_CONFIG_KEY = "foglio-da-disegno-config";
+  function saveConfigOnPhone(cfg) {
+    try {
+      localStorage.setItem(PHONE_CONFIG_KEY, JSON.stringify({
+        channel: cfg.channel, email: cfg.email,
+        tgToken: cfg.tgToken, tgChat: cfg.tgChat
+      }));
+    } catch (e) {}
+  }
+  function readConfigFromPhone() {
+    try {
+      var raw = localStorage.getItem(PHONE_CONFIG_KEY);
+      if (!raw) return null;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved !== "object") return null;
+      return {
+        channel: saved.channel === "telegram" ? "telegram" : "email",
+        email: (saved.email || "").trim(),
+        tgToken: (saved.tgToken || "").trim(),
+        tgChat: (saved.tgChat || "").trim()
+      };
+    } catch (e) { return null; }
+  }
+  function hashHasConfig() {
+    try {
+      var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      return params.has("c") || params.has("e") || params.has("t") || params.has("id");
+    } catch (e) { return false; }
+  }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
   function encodeForLink(text) {
     return btoa(unescape(encodeURIComponent(text)))
@@ -455,7 +486,8 @@
     } catch (e) {}
     return cfg;
   }
-  var config = readConfigFromHash();
+  var config = hashHasConfig() ? readConfigFromHash() : (readConfigFromPhone() || readConfigFromHash());
+  saveConfigOnPhone(config);
   function activeConfig() { return config; }
 
   /* Indirizzo pubblico rilevato da solo: indirizzo attuale senza query e senza # */
@@ -998,6 +1030,7 @@
   /* Se si apre il link personale a pagina già aperta, i dati si aggiornano */
   window.addEventListener("hashchange", function () {
     config = readConfigFromHash();
+    saveConfigOnPhone(config);
     applyConfigToFields();
   });
 
@@ -1125,6 +1158,7 @@
     try { window.history.replaceState(null, "", hashFor(config)); } catch (e) {}
   }
   function afterConfigChange() {
+    saveConfigOnPhone(config);
     refreshLinks();
     syncHash();
   }
