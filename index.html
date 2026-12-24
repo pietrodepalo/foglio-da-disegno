@@ -412,6 +412,7 @@
       <p>La pagina non salva niente: email e token stanno solo nel tuo link personale,
         dopo il simbolo #, e l'ultimo disegno resta solo finché la pagina è aperta.
         Senza link personale, la pagina si apre con i campi vuoti.</p>
+      <p class="app-version">Foglio da Disegno — versione 1.1</p>
     </footer>
   </div>
 </div>
@@ -763,8 +764,8 @@
         if (done) return;
         done = true;
         cleanup();
-        reject(sendError("L'invio sta impiegando troppo tempo (più di 90 secondi). Controlla la connessione e riprova: il disegno resta salvato in «Ultimo disegno»."));
-      }, 90000);
+        reject(sendError("L'invio sta impiegando troppo tempo (più di 3 minuti). Controlla la connessione e riprova: il disegno resta salvato in «Ultimo disegno»."));
+      }, 180000);
       function cleanup() {
         clearTimeout(timer);
         frame.removeEventListener("load", onLoad);
