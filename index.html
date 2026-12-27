@@ -70,6 +70,7 @@
   .toolbar {
     background: #fffdf8; border: 1px solid #e0dacb; border-radius: 18px;
     padding: 10px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    user-select: none; -webkit-user-select: none;
   }
   .colors { display: flex; gap: 8px; flex-wrap: wrap; }
   .swatch {
@@ -98,6 +99,17 @@
   .eraser-btn[data-status="sending"] .dot { opacity: 1; background: #d9a441; }
   .eraser-btn[data-status="ok"] .dot { opacity: 1; background: #22a35c; }
   .eraser-btn[data-status="bad"] .dot { opacity: 1; background: #d93b3b; }
+
+  /* ---------- Peek: quello che ha scritto lo spettatore ----------
+     Compare piccola in alto a sinistra solo mentre si tiene premuto
+     lo sfondo della barra in basso; appena si lascia, sparisce. */
+  .peek-overlay {
+    position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 45;
+    width: min(38vw, 240px); background: #fff; border-radius: 12px; padding: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35); pointer-events: none;
+  }
+  .peek-overlay[hidden] { display: none; }
+  .peek-overlay img { width: 100%; height: auto; display: block; border-radius: 8px; }
 
   /* ---------- Menù nascosto ---------- */
   .menu-backdrop {
@@ -240,7 +252,7 @@
     </button>
     <button class="cancel-btn" id="cancelBtn" type="button">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
-      Cancella
+      <span id="cancelBtnLabel">Cancella</span>
     </button>
   </div>
 
@@ -248,7 +260,7 @@
     <canvas id="sheet" aria-label="Foglio bianco: disegna qui con il dito o con il mouse"></canvas>
   </div>
 
-  <div class="toolbar" aria-label="Strumenti di disegno">
+  <div class="toolbar" id="toolbar" aria-label="Strumenti di disegno">
     <div class="colors" id="colors"></div>
     <div class="sizes" id="sizes" aria-label="Spessore del tratto"></div>
     <button class="eraser-btn" id="eraserBtn" type="button" aria-pressed="false">
@@ -258,6 +270,10 @@
     </button>
   </div>
 </main>
+
+<div class="peek-overlay" id="peekOverlay" hidden>
+  <img id="peekImg" alt="Quello che ha scritto lo spettatore" />
+</div>
 
 <div class="menu-backdrop" id="menuBackdrop"></div>
 
@@ -319,6 +335,21 @@
         <button class="btn-gold" id="testBtn" type="button">Prova invio</button>
       </div>
       <p class="msg info" id="channelMsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="palTitle">
+      <h3 id="palTitle">Modalità Scarabocchio</h3>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:700;color:#f3ecd9">
+        <input type="checkbox" id="palModeInput" style="width:22px;height:22px;margin-top:2px;flex:none" />
+        <span>Attiva la Modalità Scarabocchio</span>
+      </label>
+      <p>Se è attiva, il foglio <strong>non invia più il disegno</strong>. Lo spettatore scrive la parola
+        (o una serie di numeri, come una data di nascita), preme «Fatto», poi scarabocchia sopra
+        e cancella i pezzi che vuole. Tu tieni premuto in basso sulla barra e vedi in alto a sinistra
+        quello che ha scritto, pulito. Se la togli, tutto torna come prima: il disegno ti arriva
+        via email o Telegram, come hai impostato.</p>
+      <p class="muted">L'indirizzo per lo spettatore cambia da solo quando attivi questa modalità:
+        mandagli sempre quello aggiornato.</p>
     </section>
 
     <section aria-labelledby="serverTitle">
@@ -383,7 +414,8 @@
       <p style="margin-top:14px">Per mostrare il QR a tutto schermo, tieni premuto a lungo
         <strong>«Cancella»</strong> sul foglio: un tocco lo chiude.</p>
       <p><strong>Con il server impostato</strong>, l'indirizzo per lo spettatore contiene solo
-        il canale scelto — nessun nome, nessun segreto, né email né token:
+        il canale scelto — e, se hai attivato la Modalità Scarabocchio, anche quella —
+        nessun nome, nessun segreto, né email né token:
         il disegno ti arriva comunque, da qualsiasi telefono, in 1-2 secondi.</p>
       <p><strong>Senza server</strong>, con il canale <strong>Email</strong> la tua email è
         contenuta in codice nell'indirizzo generato qui sopra: così il disegno ti arriva anche
@@ -409,6 +441,10 @@
       <h3 id="howTitle">Come funziona l'effetto</h3>
       <p>Chi disegna vede solo un normale foglio da disegno. Quando preme «Cancella» il disegno
         scompare dal foglio e parte in silenzio verso il canale che hai scelto qui sopra.</p>
+      <p>Con la <strong>Modalità Scarabocchio</strong> attiva, invece, non parte niente:
+        chi disegna scrive la parola o i numeri, preme «Fatto», scarabocchia sopra e cancella
+        i pezzi che vuole; tu tieni premuto in basso sulla barra e vedi in alto a sinistra
+        quello che ha scritto.</p>
       <ul class="legend">
         <li><span class="pip" style="background:#22a35c"></span>
           <span>Il pallino sulla gomma diventa <strong>verde</strong>: il disegno è stato inviato.</span></li>
@@ -441,7 +477,7 @@
         restano salvate solo su questo telefono e non vengono mandate a nessuno; il link
         personale dopo il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta
         solo finché la pagina è aperta.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.5</p>
+      <p class="app-version">Foglio da Disegno — versione 1.6</p>
     </footer>
   </div>
 </div>
@@ -477,7 +513,8 @@
       localStorage.setItem(PHONE_CONFIG_KEY, JSON.stringify({
         channel: cfg.channel, email: cfg.email,
         tgToken: cfg.tgToken, tgChat: cfg.tgChat,
-        serverUrl: cfg.serverUrl
+        serverUrl: cfg.serverUrl,
+        scarabocchio: !!cfg.scarabocchio
       }));
     } catch (e) {}
   }
@@ -492,14 +529,15 @@
         email: (saved.email || "").trim(),
         tgToken: (saved.tgToken || "").trim(),
         tgChat: (saved.tgChat || "").trim(),
-        serverUrl: (saved.serverUrl || "").trim()
+        serverUrl: (saved.serverUrl || "").trim(),
+        scarabocchio: saved.scarabocchio === true
       };
     } catch (e) { return null; }
   }
   function hashHasConfig() {
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s");
+      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s") || params.has("m");
     } catch (e) { return false; }
   }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
@@ -515,7 +553,7 @@
     } catch (e) { return ""; }
   }
   function readConfigFromHash() {
-    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "" };
+    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "", scarabocchio: false };
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       if (params.get("c") === "telegram") cfg.channel = "telegram";
@@ -524,6 +562,7 @@
       cfg.tgToken = (params.get("t") || "").trim();
       cfg.tgChat = (params.get("id") || "").trim();
       cfg.serverUrl = (params.get("s") || "").trim();
+      cfg.scarabocchio = params.get("m") === "scarabocchio";
     } catch (e) {}
     return cfg;
   }
@@ -552,6 +591,7 @@
   function hashFor(cfg) {
     var params = new URLSearchParams();
     params.set("c", cfg.channel);
+    if (cfg.scarabocchio) params.set("m", "scarabocchio");
     if (cfg.serverUrl) params.set("s", cfg.serverUrl.trim());
     if (cfg.channel === "email") {
       params.set("e", encodeForLink(cfg.email.trim()));
@@ -566,15 +606,16 @@
     return baseUrl() + hashFor(config);
   }
   /* Indirizzo per lo spettatore: non contiene MAI segreti e MAI il nome:
-     solo il canale. L'indirizzo del server è già scritto nell'app, quindi
-     non serve metterlo nel link. Il disegno arriva da qualsiasi telefono.
+     solo il canale (e, se attiva, la Modalità Scarabocchio). L'indirizzo
+     del server è già scritto nell'app, quindi non serve metterlo nel link.
+     Il disegno arriva da qualsiasi telefono.
      Senza server: con l'Email, l'indirizzo di destinazione viaggia in
      codice nel link, così il disegno arriva anche dal telefono dello
      spettatore. Con Telegram il token non entra mai nel link. */
   function spectatorUrl() {
     if (!configComplete(config)) return "";
     if (config.serverUrl) {
-      return baseUrl() + "#c=" + config.channel;
+      return baseUrl() + "#c=" + config.channel + (config.scarabocchio ? "&m=scarabocchio" : "");
     }
     if (config.channel === "email") return baseUrl() + hashFor(config);
     return baseUrl();
@@ -1043,6 +1084,8 @@
   cancelBtn.addEventListener("click", function () {
     /* Dopo la pressione lunga per il QR, il rilascio non deve cancellare/inviare */
     if (typeof suppressCancelUntil === "number" && Date.now() < suppressCancelUntil) return;
+    /* In Modalità Scarabocchio il bottone è «Fatto» / «Nuovo»: niente invio. */
+    if (isPalMode()) { handlePalButton(); return; }
     if (sending) return;
     if (!hasDrawing) { clearSheet(); return; }
     var exportC = snapshotCanvas(1600);
@@ -1069,6 +1112,89 @@
     }).then(function () { sending = false; });
   });
 
+  /* ---------- Modalità Scarabocchio ----------
+     Se è attiva, il foglio NON invia niente. Lo spettatore scrive la parola
+     (o una serie di numeri) pulita, preme «Fatto»: l'app salva un'istantanea
+     del foglio e resta lì per la fase caos, dove lo spettatore scarabocchia
+     sopra e cancella i pezzi che vuole con la gomma. L'istantanea non cambia
+     più: la gomma rovina solo il foglio visibile, mai quella salvata.
+     «Nuovo» azzera tutto (foglio + istantanea) per lo spettatore dopo.
+     L'app NON riconosce la grafia: fotografa solo quello che è stato
+     scritto, quindi parole e numeri funzionano identici e la velocità di
+     scrittura non conta. */
+  function isPalMode() { return !!config.scarabocchio; }
+  var palSnapshot = "";   /* istantanea pulita, solo in memoria */
+  var palPhase = "write"; /* "write" = scrive, "chaos" = scarabocchia */
+  var cancelBtnLabel = document.getElementById("cancelBtnLabel");
+  function setPalButton() {
+    if (!cancelBtnLabel) return;
+    if (isPalMode()) {
+      cancelBtnLabel.textContent = palPhase === "chaos" ? "Nuovo" : "Fatto";
+      cancelBtn.setAttribute("aria-label", palPhase === "chaos" ?
+        "Ricomincia da capo" : "Fatto: salva quello che hai scritto e passa allo scarabocchio");
+    } else {
+      cancelBtnLabel.textContent = "Cancella";
+      cancelBtn.setAttribute("aria-label", "Cancella e invia il disegno");
+    }
+  }
+  function resetPalState() {
+    palSnapshot = "";
+    palPhase = "write";
+  }
+  function handlePalButton() {
+    if (palPhase === "write") {
+      if (!hasDrawing) return;
+      palSnapshot = snapshotCanvas(1200).toDataURL("image/png");
+      palPhase = "chaos";
+      setPalButton();
+    } else {
+      clearSheet();
+      resetPalState();
+      undoStack = [];
+      undoBtn.disabled = true;
+      setPalButton();
+    }
+  }
+  setPalButton();
+
+  /* ---------- Peek: pressione lunga sullo sfondo della barra in basso ----------
+     Tenendo premuto lo sfondo della barra (non i tasti) compare in alto a
+     sinistra quello che lo spettatore ha scritto: in Modalità Scarabocchio
+     l'istantanea pulita salvata con «Fatto», in modalità normale l'ultimo
+     disegno inviato (il piano B quando non si riesce a controllare Telegram
+     o l'email). Rilasciando sparisce. Non apre le impostazioni e il secondo
+     dito non fa niente. */
+  var toolbar = document.getElementById("toolbar");
+  var peekOverlay = document.getElementById("peekOverlay");
+  var peekImg = document.getElementById("peekImg");
+  var peekTimer = null;
+  function peekSource() {
+    return isPalMode() ? palSnapshot : lastDataURL;
+  }
+  function showPeek() {
+    var src = peekSource();
+    if (!src || !peekOverlay || !peekImg) return;
+    peekImg.src = src;
+    peekOverlay.hidden = false;
+  }
+  function hidePeek() {
+    if (peekOverlay) peekOverlay.hidden = true;
+  }
+  if (toolbar) {
+    toolbar.addEventListener("pointerdown", function (e) {
+      if (e.target !== toolbar) return;
+      clearTimeout(peekTimer);
+      peekTimer = setTimeout(showPeek, 500);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+      toolbar.addEventListener(ev, function () {
+        clearTimeout(peekTimer);
+        hidePeek();
+      });
+    });
+    toolbar.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
+
   /* ---------- Impostazioni (menù nascosto) ---------- */
   var menu = document.getElementById("menu");
   var backdrop = document.getElementById("menuBackdrop");
@@ -1077,6 +1203,7 @@
   var tgTokenInput = document.getElementById("tgTokenInput");
   var tgChatInput = document.getElementById("tgChatInput");
   var serverUrlInput = document.getElementById("serverUrlInput");
+  var palModeInput = document.getElementById("palModeInput");
   var serverMsg = document.getElementById("serverMsg");
 
   function setMsg(el, text, kind) {
@@ -1140,6 +1267,8 @@
     tgTokenInput.value = config.tgToken || "";
     tgChatInput.value = config.tgChat || "";
     serverUrlInput.value = config.serverUrl || "";
+    if (palModeInput) palModeInput.checked = !!config.scarabocchio;
+    setPalButton();
     showChannel();
     refreshLinks();
   }
@@ -1149,6 +1278,8 @@
     config = readConfigFromHash();
     saveConfigOnPhone(config);
     applyConfigToFields();
+    resetPalState();
+    setPalButton();
   });
 
   emailInput.addEventListener("input", function () {
@@ -1166,6 +1297,12 @@
   serverUrlInput.addEventListener("input", function () {
     config.serverUrl = serverUrlInput.value.trim();
     afterConfigChange();
+  });
+  if (palModeInput) palModeInput.addEventListener("change", function () {
+    config.scarabocchio = palModeInput.checked;
+    resetPalState();
+    afterConfigChange();
+    setPalButton();
   });
 
   /* Trova il Chat ID dai messaggi ricevuti dal bot */
@@ -1358,6 +1495,9 @@
     longPressFired = false;
     clearTimeout(longPressTimer);
     longPressTimer = setTimeout(function () {
+      /* In Modalità Scarabocchio la pressione lunga sul bottone non mostra
+         il QR: durante l'effetto non deve comparire niente. */
+      if (isPalMode()) return;
       var url = spectatorUrl();
       if (!url) return;
       longPressFired = true;
