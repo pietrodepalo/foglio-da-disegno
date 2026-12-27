@@ -383,7 +383,7 @@
       <p style="margin-top:14px">Per mostrare il QR a tutto schermo, tieni premuto a lungo
         <strong>«Cancella»</strong> sul foglio: un tocco lo chiude.</p>
       <p><strong>Con il server impostato</strong>, l'indirizzo per lo spettatore contiene solo
-        il canale scelto e l'indirizzo del server — nessun segreto, né email né token:
+        il canale scelto — nessun nome, nessun segreto, né email né token:
         il disegno ti arriva comunque, da qualsiasi telefono, in 1-2 secondi.</p>
       <p><strong>Senza server</strong>, con il canale <strong>Email</strong> la tua email è
         contenuta in codice nell'indirizzo generato qui sopra: così il disegno ti arriva anche
@@ -441,7 +441,7 @@
         restano salvate solo su questo telefono e non vengono mandate a nessuno; il link
         personale dopo il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta
         solo finché la pagina è aperta.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.4</p>
+      <p class="app-version">Foglio da Disegno — versione 1.5</p>
     </footer>
   </div>
 </div>
@@ -462,7 +462,8 @@
      vengono mandati a nessuno. Il link personale dopo # resta come copia di
      sicurezza e, quando lo si apre, ha la precedenza su quello salvato.
      L'indirizzo del server NON è un segreto (è l'indirizzo pubblico del
-     server): per questo può viaggiare anche nel link per lo spettatore. */
+     server), ma NON viaggia più nel link per lo spettatore: il link resta
+     pulito (solo il canale) e il server è già scritto qui dentro. */
   var SERVER_URL = "https://foglio-da-disegno.depalopietro83.workers.dev"; /* Indirizzo del server già pronto (da compilare dopo
      il deploy), es. "https://foglio-da-disegno.XXXX.workers.dev". Se resta
      vuoto, l'app usa l'indirizzo scritto nelle impostazioni (se c'è),
@@ -530,8 +531,8 @@
   if (!config.serverUrl && SERVER_URL) config.serverUrl = SERVER_URL;
   saveConfigOnPhone(config);
   /* Modalità spettatore: la pagina è stata aperta dal link per lo
-     spettatore (solo canale + indirizzo del server, senza email, token
-     o Chat ID). In questa modalità le impostazioni NON si devono aprire:
+     spettatore (solo il canale, senza email, token o Chat ID). In questa
+     modalità le impostazioni NON si devono aprire:
      se lo spettatore appoggia per sbaglio un secondo dito mentre disegna,
      il gesto a due dita non fa niente. Il link personale, invece,
      contiene anche email/token/Chat ID, quindi le impostazioni restano
@@ -539,7 +540,7 @@
   var spectatorMode = (function () {
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return params.has("s") && !params.has("e") && !params.has("t") && !params.has("id");
+      return params.has("c") && !params.has("e") && !params.has("t") && !params.has("id");
     } catch (e) { return false; }
   })();
   function activeConfig() { return config; }
@@ -564,19 +565,16 @@
     if (!configComplete(config)) return "";
     return baseUrl() + hashFor(config);
   }
-  /* Indirizzo per lo spettatore: non contiene MAI segreti.
-     Con il server: solo canale + indirizzo del server (pubblico), per
-     entrambi i canali — il disegno arriva da qualsiasi telefono.
+  /* Indirizzo per lo spettatore: non contiene MAI segreti e MAI il nome:
+     solo il canale. L'indirizzo del server è già scritto nell'app, quindi
+     non serve metterlo nel link. Il disegno arriva da qualsiasi telefono.
      Senza server: con l'Email, l'indirizzo di destinazione viaggia in
      codice nel link, così il disegno arriva anche dal telefono dello
      spettatore. Con Telegram il token non entra mai nel link. */
   function spectatorUrl() {
     if (!configComplete(config)) return "";
     if (config.serverUrl) {
-      var params = new URLSearchParams();
-      params.set("c", config.channel);
-      params.set("s", config.serverUrl.trim());
-      return baseUrl() + "#" + params.toString();
+      return baseUrl() + "#c=" + config.channel;
     }
     if (config.channel === "email") return baseUrl() + hashFor(config);
     return baseUrl();
