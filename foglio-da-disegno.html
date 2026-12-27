@@ -111,20 +111,6 @@
   .peek-overlay[hidden] { display: none; }
   .peek-overlay img { width: 100%; height: auto; display: block; border-radius: 8px; }
   .peek-overlay img[hidden] { display: none; }
-  /* Striscia del peek Scarabocchio: una casella per lettera, in ordine,
-     con scorrimento orizzontale se le lettere sono tante. */
-  .peek-overlay.strip { width: min(92vw, 620px); }
-  .peek-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px; }
-  .peek-strip[hidden] { display: none; }
-  .peek-cell {
-    flex: none; width: 120px; height: 120px;
-    background: #fff; border: 1px solid #e0dacb; border-radius: 10px;
-  }
-  .check-row {
-    display: flex; align-items: flex-start; gap: 10px;
-    font-weight: 600; cursor: pointer;
-  }
-  .check-row input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
 
   /* ---------- Menù nascosto ---------- */
   .menu-backdrop {
@@ -288,7 +274,6 @@
 
 <div class="peek-overlay" id="peekOverlay" hidden>
   <img id="peekImg" alt="Quello che ha scritto lo spettatore" />
-  <div class="peek-strip" id="peekStrip" hidden></div>
 </div>
 
 <div class="menu-backdrop" id="menuBackdrop"></div>
@@ -372,21 +357,6 @@
       <p class="msg info" id="serverMsg" role="status" aria-live="polite"></p>
     </section>
 
-    <section aria-labelledby="palTitle">
-      <h3 id="palTitle">Modalità Scarabocchio</h3>
-      <label class="check-row" for="palModeInput">
-        <input type="checkbox" id="palModeInput" />
-        <span>Attiva la Modalità Scarabocchio</span>
-      </label>
-      <p>Lo spettatore scrive una parola o una serie di numeri, una lettera (o un numero)
-        sull'altra, direttamente sul foglio. Quando ha finito, premi «Fatto»: poi può
-        scarabocchiare e cancellare quanto vuole. Per vedere quello che ha scritto, tieni
-        premuto lo sfondo della barra in basso: in alto compaiono le lettere separate,
-        una per casella, in ordine. In questa modalità non parte nessun invio. Se la
-        spunta è spenta, l'app funziona come adesso: il disegno parte per email o Telegram
-        quando premi «Cancella».</p>
-    </section>
-
     <section aria-labelledby="personalTitle">
       <h3 id="personalTitle">Il tuo link personale</h3>
       <p>Le impostazioni restano salvate su questo telefono, ma stanno anche <strong>dentro questo link</strong>,
@@ -456,10 +426,6 @@
       <h3 id="howTitle">Come funziona l'effetto</h3>
       <p>Chi disegna vede solo un normale foglio da disegno. Quando preme «Cancella» il disegno
         scompare dal foglio e parte in silenzio verso il canale che hai scelto qui sopra.</p>
-      <p>Con la <strong>Modalità Scarabocchio</strong> attiva (qui sopra), invece, non parte
-        nessun invio: lo spettatore scrive una parola o dei numeri, premi «Fatto» e poi,
-        tenendo premuto lo sfondo della barra in basso, vedi le lettere separate in alto,
-        una per casella, in ordine.</p>
       <ul class="legend">
         <li><span class="pip" style="background:#22a35c"></span>
           <span>Il pallino sulla gomma diventa <strong>verde</strong>: il disegno è stato inviato.</span></li>
@@ -492,7 +458,7 @@
         restano salvate solo su questo telefono e non vengono mandate a nessuno; il link
         personale dopo il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta
         solo finché la pagina è aperta.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.9</p>
+      <p class="app-version">Foglio da Disegno — versione 1.8</p>
     </footer>
   </div>
 </div>
@@ -528,8 +494,7 @@
       localStorage.setItem(PHONE_CONFIG_KEY, JSON.stringify({
         channel: cfg.channel, email: cfg.email,
         tgToken: cfg.tgToken, tgChat: cfg.tgChat,
-        serverUrl: cfg.serverUrl,
-        scarabocchio: !!cfg.scarabocchio
+        serverUrl: cfg.serverUrl
       }));
     } catch (e) {}
   }
@@ -544,15 +509,14 @@
         email: (saved.email || "").trim(),
         tgToken: (saved.tgToken || "").trim(),
         tgChat: (saved.tgChat || "").trim(),
-        serverUrl: (saved.serverUrl || "").trim(),
-        scarabocchio: saved.scarabocchio === true
+        serverUrl: (saved.serverUrl || "").trim()
       };
     } catch (e) { return null; }
   }
   function hashHasConfig() {
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s") || params.has("m");
+      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s");
     } catch (e) { return false; }
   }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
@@ -568,7 +532,7 @@
     } catch (e) { return ""; }
   }
   function readConfigFromHash() {
-    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "", scarabocchio: false };
+    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "" };
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       if (params.get("c") === "telegram") cfg.channel = "telegram";
@@ -577,7 +541,6 @@
       cfg.tgToken = (params.get("t") || "").trim();
       cfg.tgChat = (params.get("id") || "").trim();
       cfg.serverUrl = (params.get("s") || "").trim();
-      cfg.scarabocchio = params.get("m") === "scarabocchio";
     } catch (e) {}
     return cfg;
   }
@@ -606,7 +569,6 @@
   function hashFor(cfg) {
     var params = new URLSearchParams();
     params.set("c", cfg.channel);
-    if (cfg.scarabocchio) params.set("m", "scarabocchio");
     if (cfg.serverUrl) params.set("s", cfg.serverUrl.trim());
     if (cfg.channel === "email") {
       params.set("e", encodeForLink(cfg.email.trim()));
@@ -630,7 +592,7 @@
   function spectatorUrl() {
     if (!configComplete(config)) return "";
     if (config.serverUrl) {
-      return baseUrl() + "#c=" + config.channel + (config.scarabocchio ? "&m=scarabocchio" : "");
+      return baseUrl() + "#c=" + config.channel;
     }
     if (config.channel === "email") return baseUrl() + hashFor(config);
     return baseUrl();
@@ -723,7 +685,7 @@
   resizeCanvas();
 
   function pushHistory() {
-    undoStack.push({ img: hasDrawing ? snapshotCanvas(1200).toDataURL("image/png") : null, had: hasDrawing, palLen: palStrokes.length });
+    undoStack.push({ img: hasDrawing ? snapshotCanvas(1200).toDataURL("image/png") : null, had: hasDrawing });
     if (undoStack.length > 15) undoStack.shift();
     undoBtn.disabled = false;
   }
@@ -731,9 +693,6 @@
     var prev = undoStack.pop();
     if (!prev) return;
     restoreFrom(prev.img, prev.had);
-    /* Annulla toglie anche il tratto registrato corrispondente: se lo
-       spettatore annulla una lettera, non deve restare nel peek. */
-    if (typeof prev.palLen === "number") palStrokes.length = prev.palLen;
     undoBtn.disabled = undoStack.length === 0;
   });
 
@@ -814,9 +773,6 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
-      /* Il secondo dito interrompe il tratto in corso: lo scarta anche
-         dalla registrazione Scarabocchio (non deve finire nel peek). */
-      palCurrent = null; palCurrentId = null;
       /* In modalità spettatore il secondo dito non fa niente: niente
          annullamento dell'ultimo tratto e niente apertura delle
          impostazioni (il gesto a due dita è disattivato). */
@@ -824,7 +780,6 @@
       drawing = false;
       var prev = undoStack.pop();
       if (prev) restoreFrom(prev.img, prev.had);
-      if (prev && typeof prev.palLen === "number") palStrokes.length = prev.palLen;
       undoBtn.disabled = undoStack.length === 0;
       var pts = Array.from(pointers.values());
       gesture = { startY: (pts[0].y + pts[1].y) / 2, opened: false };
@@ -835,13 +790,6 @@
     drawing = true;
     lastPoint = pointOf(e);
     setStatus("");
-    /* Registrazione Scarabocchio: solo in fase scrittura, mai con la gomma.
-       Il tratto si registra con punti, colore, spessore e tempi: serve per
-       separare le lettere una per una nel peek. */
-    if (isPalMode() && palPhase === "write" && !tool.eraser) {
-      palCurrent = { pts: [{ x: lastPoint.x, y: lastPoint.y }], color: tool.color, size: tool.size, t0: Date.now(), t1: 0 };
-      palCurrentId = e.pointerId;
-    }
     strokeTo({ x: lastPoint.x + 0.01, y: lastPoint.y + 0.01 });
   });
   canvas.addEventListener("pointermove", function (e) {
@@ -859,17 +807,9 @@
     e.preventDefault();
     var events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (var i = 0; i < events.length; i++) strokeTo(pointOf(events[i]));
-    if (palCurrent && e.pointerId === palCurrentId) {
-      for (var j = 0; j < events.length; j++) palCurrent.pts.push(pointOf(events[j]));
-    }
   });
   function endPointer(e) {
     pointers.delete(e.pointerId);
-    if (palCurrent && e.pointerId === palCurrentId) {
-      palCurrent.t1 = Date.now();
-      if (palCurrent.pts.length > 0) palStrokes.push(palCurrent);
-      palCurrent = null; palCurrentId = null;
-    }
     if (pointers.size === 0) { drawing = false; gesture = null; lastPoint = null; }
   }
   canvas.addEventListener("pointerup", endPointer);
@@ -1121,8 +1061,6 @@
   cancelBtn.addEventListener("click", function () {
     /* Dopo la pressione lunga per il QR, il rilascio non deve cancellare/inviare */
     if (typeof suppressCancelUntil === "number" && Date.now() < suppressCancelUntil) return;
-    /* In Modalità Scarabocchio il bottone è «Fatto» / «Nuovo»: niente invio. */
-    if (isPalMode()) { handlePalButton(); return; }
     if (sending) return;
     if (!hasDrawing) { clearSheet(); return; }
     var exportC = snapshotCanvas(1600);
@@ -1160,21 +1098,8 @@
   var peekImg = document.getElementById("peekImg");
   var peekTimer = null;
   function showPeek() {
-    if (!peekOverlay) return;
-    if (isPalMode()) {
-      if (palBuildStrip() === 0) return;
-      peekImg.hidden = true;
-      var strip = document.getElementById("peekStrip");
-      if (strip) strip.hidden = false;
-      peekOverlay.classList.add("strip");
-      peekOverlay.hidden = false;
-      return;
-    }
-    if (!lastDataURL || !peekImg) return;
+    if (!peekOverlay || !lastDataURL || !peekImg) return;
     peekImg.hidden = false;
-    var strip2 = document.getElementById("peekStrip");
-    if (strip2) strip2.hidden = true;
-    peekOverlay.classList.remove("strip");
     peekImg.src = lastDataURL;
     peekOverlay.hidden = false;
   }
@@ -1196,161 +1121,6 @@
     toolbar.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   }
 
-  /* ---------- Modalità Scarabocchio ----------
-     Se è attiva, il foglio NON invia niente. Lo spettatore scrive la parola
-     (o una serie di numeri) una lettera sull'altra, poi preme «Fatto»:
-     l'app congela i tratti registrati e li separa in lettere; lo spettatore
-     scarabocchia sopra e cancella i pezzi che vuole con la gomma.
-     Il peek mostra le lettere separate, una per casella, in ordine.
-     L'app NON riconosce la grafia: separa i tratti per pause, quindi
-     parole e numeri funzionano identici e la velocità non conta. */
-  var palStrokes = [];   /* tratti registrati in fase scrittura */
-  var palCurrent = null; /* tratto in corso di registrazione */
-  var palCurrentId = null;
-  var palPhase = "write"; /* "write" = scrive, "chaos" = scarabocchia */
-  var palGroups = null;   /* gruppi congelati a "Fatto" */
-  function isPalMode() { return !!config.scarabocchio; }
-  var cancelBtnLabel = document.getElementById("cancelBtnLabel");
-  function setPalButton() {
-    if (!cancelBtnLabel) return;
-    if (isPalMode()) {
-      cancelBtnLabel.textContent = palPhase === "chaos" ? "Nuovo" : "Fatto";
-      cancelBtn.setAttribute("aria-label", palPhase === "chaos" ?
-        "Ricomincia da capo" : "Fatto: congela quello che hai scritto e passa allo scarabocchio");
-    } else {
-      cancelBtnLabel.textContent = "Cancella";
-      cancelBtn.setAttribute("aria-label", "Cancella e invia il disegno");
-    }
-  }
-  function resetPalState() {
-    palStrokes = [];
-    palCurrent = null; palCurrentId = null;
-    palPhase = "write";
-    palGroups = null;
-    var strip = document.getElementById("peekStrip");
-    if (strip) { strip.innerHTML = ""; strip.hidden = true; }
-  }
-  function handlePalButton() {
-    if (palPhase === "write") {
-      if (!hasDrawing || palStrokes.length === 0) return;
-      palGroups = palGroupStrokes(palStrokes);
-      palBuildStrip();
-      palPhase = "chaos";
-      setPalButton();
-    } else {
-      clearSheet();
-      resetPalState();
-      undoStack = [];
-      undoBtn.disabled = true;
-      setPalButton();
-    }
-  }
-  setPalButton();
-
-  /* Separazione delle lettere: raggruppamento ADATTIVO delle pause.
-     Ogni tratto ha inizio (t0) e fine (t1); la pausa tra due tratti è
-     t0 del successivo - t1 del precedente. Le pause dentro una lettera
-     sono cortissime (decine di ms), quelle tra lettere più lunghe — ma
-     quanto più lunghe dipende dalla velocità di chi scrive: piano
-     500-770 ms (video CIAO), veloce anche 120-300 ms ("prova").
-     Una soglia fissa uguale per tutti sbaglia sempre (la 1.7 ne usava una
-     e con "prova" veloce ha fuso P+R e O+V+A).
-     Regole qui:
-     1. pausa <= 100 ms = dentro la lettera, sempre: anche scrivendo
-        velocissimo, alzare la penna e riposizionarla per la lettera dopo
-        richiede più di 100 ms; dentro una lettera le pause sono decine
-        di ms (misurate: <50 ms nel video CIAO, 30-80 ms in "prova" veloce).
-     2. pause > 100 ms: si cerca il PRIMO salto netto (almeno 3x) tra le
-        pause ordinate; sotto il salto sono pause dentro una lettera,
-        sopra sono tra lettere. Il salto vale solo se il gruppo corto è
-        compatto (max/min <= 1.3x) e ha almeno 2 pause: altrimenti non
-        c'è una separazione chiara e ogni pausa > 100 ms separa.
-     3. Mai due lettere fuse in una casella: la fusione è l'errore che ha
-        bocciato la 1.7. Nel dubbio si divide di più: una lettera di più
-        tratti divisa in più caselle si legge comunque in sequenza. */
-  function palGroupStrokes(strokes) {
-    if (!strokes || strokes.length === 0) return [];
-    if (strokes.length === 1) return [strokes.slice()];
-    var gaps = [];
-    for (var i = 0; i + 1 < strokes.length; i++) {
-      var g = strokes[i + 1].t0 - strokes[i].t1;
-      gaps.push(g < 1 ? 1 : g);
-    }
-    var longGaps = gaps.filter(function (g) { return g > 100; }).sort(function (a, b) { return a - b; });
-    var threshold = 100;
-    if (longGaps.length >= 2) {
-      for (var j = 0; j + 1 < longGaps.length; j++) {
-        if (longGaps[j + 1] >= 3 * longGaps[j]) {
-          var mid = [];
-          for (var k = 0; k < longGaps.length; k++) {
-            if (longGaps[k] <= longGaps[j]) mid.push(longGaps[k]);
-          }
-          if (mid.length >= 2 && mid[mid.length - 1] <= 1.3 * mid[0]) {
-            threshold = (longGaps[j] + longGaps[j + 1]) / 2;
-          }
-          break;
-        }
-      }
-    }
-    var groups = [[strokes[0]]];
-    for (var m = 0; m + 1 < strokes.length; m++) {
-      if (gaps[m] > threshold) groups.push([strokes[m + 1]]);
-      else groups[groups.length - 1].push(strokes[m + 1]);
-    }
-    return groups;
-  }
-
-  /* Costruisce la striscia del peek: una casella (120 px) per lettera,
-     con i tratti di quella lettera ridisegnati dentro, in ordine.
-     Usa i gruppi congelati a "Fatto", oppure raggruppa al momento i
-     tratti registrati fin qui (se "Fatto" non è stato premuto). */
-  function palBuildStrip() {
-    var groups = palGroups || palGroupStrokes(palStrokes);
-    var strip = document.getElementById("peekStrip");
-    if (!strip) return 0;
-    strip.innerHTML = "";
-    groups.forEach(function (group) {
-      var cell = document.createElement("canvas");
-      cell.className = "peek-cell";
-      cell.width = 240; cell.height = 240;
-      var g = cell.getContext("2d");
-      if (!g) return;
-      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      group.forEach(function (s) {
-        s.pts.forEach(function (p) {
-          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
-        });
-      });
-      if (!isFinite(minX)) return;
-      var w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
-      var pad = 16, avail = 240 - pad * 2;
-      var scale = Math.min(avail / w, avail / h);
-      var offX = (240 - w * scale) / 2 - minX * scale;
-      var offY = (240 - h * scale) / 2 - minY * scale;
-      g.lineCap = "round"; g.lineJoin = "round";
-      group.forEach(function (s) {
-        g.strokeStyle = s.color;
-        g.lineWidth = Math.max(2, s.size * scale);
-        g.beginPath();
-        s.pts.forEach(function (p, i) {
-          var x = p.x * scale + offX, y = p.y * scale + offY;
-          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-        });
-        if (s.pts.length === 1) {
-          g.fillStyle = s.color;
-          g.beginPath();
-          g.arc(s.pts[0].x * scale + offX, s.pts[0].y * scale + offY, Math.max(2, s.size * scale / 2), 0, 2 * Math.PI);
-          g.fill();
-        } else {
-          g.stroke();
-        }
-      });
-      strip.appendChild(cell);
-    });
-    return groups.length;
-  }
-
   /* ---------- Impostazioni (menù nascosto) ---------- */
   var menu = document.getElementById("menu");
   var backdrop = document.getElementById("menuBackdrop");
@@ -1359,7 +1129,6 @@
   var tgTokenInput = document.getElementById("tgTokenInput");
   var tgChatInput = document.getElementById("tgChatInput");
   var serverUrlInput = document.getElementById("serverUrlInput");
-  var palModeInput = document.getElementById("palModeInput");
   var serverMsg = document.getElementById("serverMsg");
 
   function setMsg(el, text, kind) {
@@ -1423,8 +1192,6 @@
     tgTokenInput.value = config.tgToken || "";
     tgChatInput.value = config.tgChat || "";
     serverUrlInput.value = config.serverUrl || "";
-    if (palModeInput) palModeInput.checked = !!config.scarabocchio;
-    setPalButton();
     showChannel();
     refreshLinks();
   }
@@ -1434,8 +1201,6 @@
     config = readConfigFromHash();
     saveConfigOnPhone(config);
     applyConfigToFields();
-    resetPalState();
-    setPalButton();
   });
 
   emailInput.addEventListener("input", function () {
@@ -1453,12 +1218,6 @@
   serverUrlInput.addEventListener("input", function () {
     config.serverUrl = serverUrlInput.value.trim();
     afterConfigChange();
-  });
-  if (palModeInput) palModeInput.addEventListener("change", function () {
-    config.scarabocchio = palModeInput.checked;
-    resetPalState();
-    afterConfigChange();
-    setPalButton();
   });
   /* Trova il Chat ID dai messaggi ricevuti dal bot */
   document.getElementById("findChatBtn").addEventListener("click", function () {
@@ -1650,9 +1409,6 @@
     longPressFired = false;
     clearTimeout(longPressTimer);
     longPressTimer = setTimeout(function () {
-      /* In Modalità Scarabocchio la pressione lunga su «Fatto»/«Nuovo»
-         non mostra il QR: il bottone serve alla routine. */
-      if (isPalMode()) return;
       var url = spectatorUrl();
       if (!url) return;
       longPressFired = true;
