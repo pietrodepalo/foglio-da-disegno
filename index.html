@@ -111,12 +111,6 @@
   .peek-overlay[hidden] { display: none; }
   .peek-overlay img { width: 100%; height: auto; display: block; border-radius: 8px; }
   .peek-overlay img[hidden] { display: none; }
-  /* Striscia delle lettere (Modalità Scarabocchio): una casella per lettera,
-     scorrimento orizzontale se le lettere sono tante. */
-  .peek-overlay.strip { width: min(82vw, 520px); }
-  .peek-strip { overflow-x: auto; }
-  .peek-strip[hidden] { display: none; }
-  .peek-strip canvas { display: block; }
 
   /* ---------- Menù nascosto ---------- */
   .menu-backdrop {
@@ -280,7 +274,6 @@
 
 <div class="peek-overlay" id="peekOverlay" hidden>
   <img id="peekImg" alt="Quello che ha scritto lo spettatore" />
-  <div class="peek-strip" id="peekStrip" hidden><canvas id="peekStripCanvas"></canvas></div>
 </div>
 
 <div class="menu-backdrop" id="menuBackdrop"></div>
@@ -345,22 +338,6 @@
       <p class="msg info" id="channelMsg" role="status" aria-live="polite"></p>
     </section>
 
-    <section aria-labelledby="palTitle">
-      <h3 id="palTitle">Modalità Scarabocchio</h3>
-      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:700;color:#f3ecd9">
-        <input type="checkbox" id="palModeInput" style="width:22px;height:22px;margin-top:2px;flex:none" />
-        <span>Attiva la Modalità Scarabocchio</span>
-      </label>
-      <p>Se è attiva, il foglio <strong>non invia più il disegno</strong>. Lo spettatore scrive la parola
-        — una lettera sull'altra, come sempre — (o una serie di numeri, come una data di nascita),
-        preme «Fatto», poi scarabocchia sopra e cancella i pezzi che vuole. L'app registra le lettere
-        mentre le scrive e le separa una per una: tu tieni premuto in basso sulla barra e vedi in alto
-        a sinistra le lettere, una per casella, in ordine. Se la togli, tutto torna come prima:
-        il disegno ti arriva via email o Telegram, come hai impostato.</p>
-      <p class="muted">L'indirizzo per lo spettatore cambia da solo quando attivi questa modalità:
-        mandagli sempre quello aggiornato.</p>
-    </section>
-
     <section aria-labelledby="serverTitle">
       <h3 id="serverTitle">Server di invio (consigliato)</h3>
       <p>Il server è un piccolo programma gratuito che sta in mezzo tra il foglio e te:
@@ -423,8 +400,7 @@
       <p style="margin-top:14px">Per mostrare il QR a tutto schermo, tieni premuto a lungo
         <strong>«Cancella»</strong> sul foglio: un tocco lo chiude.</p>
       <p><strong>Con il server impostato</strong>, l'indirizzo per lo spettatore contiene solo
-        il canale scelto — e, se hai attivato la Modalità Scarabocchio, anche quella —
-        nessun nome, nessun segreto, né email né token:
+        il canale scelto — nessun nome, nessun segreto, né email né token:
         il disegno ti arriva comunque, da qualsiasi telefono, in 1-2 secondi.</p>
       <p><strong>Senza server</strong>, con il canale <strong>Email</strong> la tua email è
         contenuta in codice nell'indirizzo generato qui sopra: così il disegno ti arriva anche
@@ -450,11 +426,6 @@
       <h3 id="howTitle">Come funziona l'effetto</h3>
       <p>Chi disegna vede solo un normale foglio da disegno. Quando preme «Cancella» il disegno
         scompare dal foglio e parte in silenzio verso il canale che hai scelto qui sopra.</p>
-      <p>Con la <strong>Modalità Scarabocchio</strong> attiva, invece, non parte niente:
-        chi disegna scrive la parola o i numeri una lettera sull'altra, preme «Fatto»,
-        scarabocchia sopra e cancella i pezzi che vuole; tu tieni premuto in basso sulla barra
-        e vedi in alto a sinistra le lettere separate, una per casella, in ordine — anche se
-        sul foglio sono una sull'altra e cancellate.</p>
       <ul class="legend">
         <li><span class="pip" style="background:#22a35c"></span>
           <span>Il pallino sulla gomma diventa <strong>verde</strong>: il disegno è stato inviato.</span></li>
@@ -487,7 +458,7 @@
         restano salvate solo su questo telefono e non vengono mandate a nessuno; il link
         personale dopo il simbolo # è solo la copia di sicurezza. L'ultimo disegno resta
         solo finché la pagina è aperta.</p>
-      <p class="app-version">Foglio da Disegno — versione 1.7</p>
+      <p class="app-version">Foglio da Disegno — versione 1.8</p>
     </footer>
   </div>
 </div>
@@ -523,8 +494,7 @@
       localStorage.setItem(PHONE_CONFIG_KEY, JSON.stringify({
         channel: cfg.channel, email: cfg.email,
         tgToken: cfg.tgToken, tgChat: cfg.tgChat,
-        serverUrl: cfg.serverUrl,
-        scarabocchio: !!cfg.scarabocchio
+        serverUrl: cfg.serverUrl
       }));
     } catch (e) {}
   }
@@ -539,15 +509,14 @@
         email: (saved.email || "").trim(),
         tgToken: (saved.tgToken || "").trim(),
         tgChat: (saved.tgChat || "").trim(),
-        serverUrl: (saved.serverUrl || "").trim(),
-        scarabocchio: saved.scarabocchio === true
+        serverUrl: (saved.serverUrl || "").trim()
       };
     } catch (e) { return null; }
   }
   function hashHasConfig() {
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s") || params.has("m");
+      return params.has("c") || params.has("e") || params.has("t") || params.has("id") || params.has("s");
     } catch (e) { return false; }
   }
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || "").trim()); }
@@ -563,7 +532,7 @@
     } catch (e) { return ""; }
   }
   function readConfigFromHash() {
-    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "", scarabocchio: false };
+    var cfg = { channel: "email", email: "", tgToken: "", tgChat: "", serverUrl: "" };
     try {
       var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       if (params.get("c") === "telegram") cfg.channel = "telegram";
@@ -572,7 +541,6 @@
       cfg.tgToken = (params.get("t") || "").trim();
       cfg.tgChat = (params.get("id") || "").trim();
       cfg.serverUrl = (params.get("s") || "").trim();
-      cfg.scarabocchio = params.get("m") === "scarabocchio";
     } catch (e) {}
     return cfg;
   }
@@ -601,7 +569,6 @@
   function hashFor(cfg) {
     var params = new URLSearchParams();
     params.set("c", cfg.channel);
-    if (cfg.scarabocchio) params.set("m", "scarabocchio");
     if (cfg.serverUrl) params.set("s", cfg.serverUrl.trim());
     if (cfg.channel === "email") {
       params.set("e", encodeForLink(cfg.email.trim()));
@@ -616,8 +583,8 @@
     return baseUrl() + hashFor(config);
   }
   /* Indirizzo per lo spettatore: non contiene MAI segreti e MAI il nome:
-     solo il canale (e, se attiva, la Modalità Scarabocchio). L'indirizzo
-     del server è già scritto nell'app, quindi non serve metterlo nel link.
+     solo il canale. L'indirizzo del server è già scritto nell'app, quindi
+     non serve metterlo nel link.
      Il disegno arriva da qualsiasi telefono.
      Senza server: con l'Email, l'indirizzo di destinazione viaggia in
      codice nel link, così il disegno arriva anche dal telefono dello
@@ -625,7 +592,7 @@
   function spectatorUrl() {
     if (!configComplete(config)) return "";
     if (config.serverUrl) {
-      return baseUrl() + "#c=" + config.channel + (config.scarabocchio ? "&m=scarabocchio" : "");
+      return baseUrl() + "#c=" + config.channel;
     }
     if (config.channel === "email") return baseUrl() + hashFor(config);
     return baseUrl();
@@ -799,9 +766,6 @@
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
     lastPoint = p;
-    /* Registrazione tratti (Modalità Scarabocchio, fase scrittura): il tratto
-       in corso accumula i punti con colore e spessore. */
-    if (palStroke) { palStroke.points.push(p); palStroke.t1 = Date.now(); }
     if (!tool.eraser) hasDrawing = true;
   }
   canvas.addEventListener("pointerdown", function (e) {
@@ -814,7 +778,6 @@
          impostazioni (il gesto a due dita è disattivato). */
       if (spectatorMode) return;
       drawing = false;
-      palStroke = null; /* il tratto interrotto dal secondo dito non si registra */
       var prev = undoStack.pop();
       if (prev) restoreFrom(prev.img, prev.had);
       undoBtn.disabled = undoStack.length === 0;
@@ -826,12 +789,6 @@
     pushHistory();
     drawing = true;
     lastPoint = pointOf(e);
-    /* In Modalità Scarabocchio, fase scrittura: registra il tratto che sta
-       per iniziare (solo penna, mai gomma). I tratti del caos (dopo «Fatto»)
-       non si registrano. */
-    if (isPalMode() && palPhase === "write" && !tool.eraser) {
-      palStroke = { points: [{ x: lastPoint.x, y: lastPoint.y }], color: tool.color, size: tool.size, t0: Date.now(), t1: Date.now() };
-    }
     setStatus("");
     strokeTo({ x: lastPoint.x + 0.01, y: lastPoint.y + 0.01 });
   });
@@ -853,10 +810,6 @@
   });
   function endPointer(e) {
     pointers.delete(e.pointerId);
-    if (palStroke) {
-      if (palStroke.points.length > 0) palStrokes.push(palStroke);
-      palStroke = null;
-    }
     if (pointers.size === 0) { drawing = false; gesture = null; lastPoint = null; }
   }
   canvas.addEventListener("pointerup", endPointer);
@@ -1108,8 +1061,6 @@
   cancelBtn.addEventListener("click", function () {
     /* Dopo la pressione lunga per il QR, il rilascio non deve cancellare/inviare */
     if (typeof suppressCancelUntil === "number" && Date.now() < suppressCancelUntil) return;
-    /* In Modalità Scarabocchio il bottone è «Fatto» / «Nuovo»: niente invio. */
-    if (isPalMode()) { handlePalButton(); return; }
     if (sending) return;
     if (!hasDrawing) { clearSheet(); return; }
     var exportC = snapshotCanvas(1600);
@@ -1136,191 +1087,21 @@
     }).then(function () { sending = false; });
   });
 
-  /* ---------- Modalità Scarabocchio ----------
-     Se è attiva, il foglio NON invia niente. Lo spettatore scrive la parola
-     (o una serie di numeri) con le lettere UNA SULL'ALTRA fin dall'inizio,
-     poi scarabocchia sopra e cancella i pezzi che vuole con la gomma.
-     L'app NON fotografa il foglio e NON riconosce la grafia: registra ogni
-     tratto mentre viene disegnato (prima di «Fatto») e li raggruppa in
-     lettere per la pausa tra un tratto e l'altro. «Fatto» congela i gruppi;
-     il peek mostra le lettere separate, una per casella, in ordine.
-     La gomma non cancella mai i tratti registrati: rovina solo il foglio
-     visibile. «Nuovo» azzera tutto (foglio + tratti + striscia).
-     Parole e numeri funzionano identici: i numeri sono tratti come le
-     lettere, in sequenza. */
-  function isPalMode() { return !!config.scarabocchio; }
-  var palStrokes = [];   /* tratti registrati in fase scrittura: {points:[{x,y}], color, size, t0, t1} */
-  var palGroups = null;  /* gruppi congelati a "Fatto": array di array di tratti */
-  var palStroke = null;  /* tratto in corso */
-  var palPhase = "write"; /* "write" = scrive, "chaos" = scarabocchia */
-  /* Pausa penna-su tra due tratti: sopra = lettera nuova, sotto = stessa
-     lettera. Calibrata sul video di Pietro (CIAO, lettere una sull'altra):
-     pause tra lettere 0,50-0,77 s, pause dentro una lettera sotto 0,05 s.
-     Con 400 ms le lettere si separano e i tratti di una stessa lettera
-     restano insieme. Se il raggruppamento sbaglia, i tratti restano
-     comunque in ordine: la lettura degrada con garbo, non si rompe. */
-  var PAL_GROUP_GAP_MS = 400;
-  var PAL_CELL = 110;    /* larghezza/altezza in px di una casella della striscia */
-  var PAL_CELL_PAD = 12;
-  var cancelBtnLabel = document.getElementById("cancelBtnLabel");
-  function setPalButton() {
-    if (!cancelBtnLabel) return;
-    if (isPalMode()) {
-      cancelBtnLabel.textContent = palPhase === "chaos" ? "Nuovo" : "Fatto";
-      cancelBtn.setAttribute("aria-label", palPhase === "chaos" ?
-        "Ricomincia da capo" : "Fatto: salva quello che hai scritto e passa allo scarabocchio");
-    } else {
-      cancelBtnLabel.textContent = "Cancella";
-      cancelBtn.setAttribute("aria-label", "Cancella e invia il disegno");
-    }
-  }
-  function resetPalState() {
-    palStrokes = [];
-    palGroups = null;
-    palStroke = null;
-    palPhase = "write";
-    var stripCanvas = document.getElementById("peekStripCanvas");
-    if (stripCanvas) {
-      stripCanvas.width = 1;
-      stripCanvas.height = 1;
-      stripCanvas.style.width = "0px";
-      stripCanvas.style.height = "0px";
-    }
-  }
-  /* Raggruppa i tratti in lettere per la pausa tra un tratto e l'altro:
-     la pausa è il tempo penna-su tra la fine di un tratto e l'inizio del
-     successivo (t0 del tratto meno t1 del precedente). */
-  function groupPalStrokes(strokes) {
-    var groups = [];
-    var cur = null;
-    var lastEnd = 0;
-    for (var i = 0; i < strokes.length; i++) {
-      var s = strokes[i];
-      if (!cur || (s.t0 - lastEnd) > PAL_GROUP_GAP_MS) {
-        cur = [];
-        groups.push(cur);
-      }
-      cur.push(s);
-      if (s.t1 > lastEnd) lastEnd = s.t1;
-    }
-    return groups;
-  }
-  /* Disegna la striscia delle lettere: una casella per gruppo, in ordine,
-     con i tratti del gruppo ridisegnati dentro (stesso colore e spessore
-     in proporzione). Le caselle si scorrono in orizzontale se sono tante. */
-  function renderPalStrip(groups) {
-    var c = document.getElementById("peekStripCanvas");
-    if (!c) return;
-    var cell = PAL_CELL, pad = PAL_CELL_PAD;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var n = groups.length;
-    c.width = Math.max(1, Math.round(n * cell * dpr));
-    c.height = Math.round(cell * dpr);
-    c.style.width = (n * cell) + "px";
-    c.style.height = cell + "px";
-    var g = c.getContext("2d");
-    if (!g) return;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, n * cell, cell);
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    groups.forEach(function (grp, gi) {
-      var x0 = gi * cell;
-      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      grp.forEach(function (s) {
-        s.points.forEach(function (p) {
-          if (p.x < minX) minX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y > maxY) maxY = p.y;
-        });
-      });
-      if (!isFinite(minX)) return;
-      var bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
-      var scale = Math.min((cell - pad * 2) / bw, (cell - pad * 2) / bh);
-      var ox = x0 + (cell - bw * scale) / 2 - minX * scale;
-      var oy = (cell - bh * scale) / 2 - minY * scale;
-      grp.forEach(function (s) {
-        g.strokeStyle = s.color;
-        g.fillStyle = s.color;
-        if (s.points.length === 1) {
-          var r = Math.max(1.5, (s.size * scale) / 2);
-          g.beginPath();
-          g.arc(s.points[0].x * scale + ox, s.points[0].y * scale + oy, r, 0, Math.PI * 2);
-          g.fill();
-        } else {
-          g.lineWidth = Math.max(1.5, s.size * scale);
-          g.beginPath();
-          s.points.forEach(function (p, i) {
-            var X = p.x * scale + ox, Y = p.y * scale + oy;
-            if (i === 0) g.moveTo(X, Y); else g.lineTo(X, Y);
-          });
-          g.stroke();
-        }
-      });
-      /* divisore tra una casella e l'altra */
-      g.fillStyle = "#e3ddd0";
-      g.fillRect(x0, 0, 1, cell);
-    });
-    g.fillStyle = "#e3ddd0";
-    g.fillRect(Math.max(0, n * cell - 1), 0, 1, cell);
-  }
-  /* Costruisce la striscia dai tratti registrati; false se non c'è niente. */
-  function buildPalStrip() {
-    if (!palStrokes.length) return false;
-    palGroups = groupPalStrokes(palStrokes);
-    renderPalStrip(palGroups);
-    return palGroups.length > 0;
-  }
-  function handlePalButton() {
-    if (palPhase === "write") {
-      if (!hasDrawing) return;
-      buildPalStrip();
-      palPhase = "chaos";
-      setPalButton();
-    } else {
-      clearSheet();
-      resetPalState();
-      undoStack = [];
-      undoBtn.disabled = true;
-      setPalButton();
-    }
-  }
-  setPalButton();
-
   /* ---------- Peek: pressione lunga sullo sfondo della barra in basso ----------
      Tenendo premuto lo sfondo della barra (non i tasti) compare in alto a
-     sinistra quello che lo spettatore ha scritto: in Modalità Scarabocchio
-     la striscia delle lettere separate, una per casella, in ordine; in
-     modalità normale l'ultimo disegno inviato (il piano B quando non si
-     riesce a controllare Telegram o l'email). Rilasciando sparisce.
+     sinistra l'ultimo disegno inviato (il piano B quando non si riesce a
+     controllare Telegram o l'email). Se non ne è stato inviato nessuno,
+     non compare niente. Rilasciando sparisce.
      Non apre le impostazioni e il secondo dito non fa niente. */
   var toolbar = document.getElementById("toolbar");
   var peekOverlay = document.getElementById("peekOverlay");
   var peekImg = document.getElementById("peekImg");
-  var peekStrip = document.getElementById("peekStrip");
   var peekTimer = null;
   function showPeek() {
-    if (!peekOverlay) return;
-    if (isPalMode()) {
-      /* Striscia delle lettere: costruita a «Fatto»; se «Fatto» non è mai
-         stato premuto, si costruisce da quello registrato fin qui. */
-      if (!palGroups || !palGroups.length) {
-        if (!buildPalStrip()) return;
-      }
-      if (peekImg) peekImg.hidden = true;
-      if (peekStrip) peekStrip.hidden = false;
-      peekOverlay.classList.add("strip");
-      peekOverlay.hidden = false;
-    } else {
-      if (!lastDataURL || !peekImg) return;
-      if (peekStrip) peekStrip.hidden = true;
-      peekImg.hidden = false;
-      peekImg.src = lastDataURL;
-      peekOverlay.classList.remove("strip");
-      peekOverlay.hidden = false;
-    }
+    if (!peekOverlay || !lastDataURL || !peekImg) return;
+    peekImg.hidden = false;
+    peekImg.src = lastDataURL;
+    peekOverlay.hidden = false;
   }
   function hidePeek() {
     if (peekOverlay) peekOverlay.hidden = true;
@@ -1348,7 +1129,6 @@
   var tgTokenInput = document.getElementById("tgTokenInput");
   var tgChatInput = document.getElementById("tgChatInput");
   var serverUrlInput = document.getElementById("serverUrlInput");
-  var palModeInput = document.getElementById("palModeInput");
   var serverMsg = document.getElementById("serverMsg");
 
   function setMsg(el, text, kind) {
@@ -1412,8 +1192,6 @@
     tgTokenInput.value = config.tgToken || "";
     tgChatInput.value = config.tgChat || "";
     serverUrlInput.value = config.serverUrl || "";
-    if (palModeInput) palModeInput.checked = !!config.scarabocchio;
-    setPalButton();
     showChannel();
     refreshLinks();
   }
@@ -1423,8 +1201,6 @@
     config = readConfigFromHash();
     saveConfigOnPhone(config);
     applyConfigToFields();
-    resetPalState();
-    setPalButton();
   });
 
   emailInput.addEventListener("input", function () {
@@ -1443,13 +1219,6 @@
     config.serverUrl = serverUrlInput.value.trim();
     afterConfigChange();
   });
-  if (palModeInput) palModeInput.addEventListener("change", function () {
-    config.scarabocchio = palModeInput.checked;
-    resetPalState();
-    afterConfigChange();
-    setPalButton();
-  });
-
   /* Trova il Chat ID dai messaggi ricevuti dal bot */
   document.getElementById("findChatBtn").addEventListener("click", function () {
     var token = tgTokenInput.value.trim();
@@ -1640,9 +1409,6 @@
     longPressFired = false;
     clearTimeout(longPressTimer);
     longPressTimer = setTimeout(function () {
-      /* In Modalità Scarabocchio la pressione lunga sul bottone non mostra
-         il QR: durante l'effetto non deve comparire niente. */
-      if (isPalMode()) return;
       var url = spectatorUrl();
       if (!url) return;
       longPressFired = true;
